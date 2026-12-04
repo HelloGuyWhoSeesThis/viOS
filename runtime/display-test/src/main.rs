@@ -1,9 +1,7 @@
 //! Minimal DRM/KMS display test for MediaTek MMSYS on vivo V50 Lite 5G
 //! Tests: open card0, find DSI connector, mode-set, dumb buffer, page-flip, draw gradient.
 
-use std::fs::File;
-use std::os::unix::io::{AsRawFd, FromRawFd, OwnedFd};
-use std::os::unix::prelude::*;
+use std::os::fd::{AsRawFd, OwnedFd};
 use std::ptr;
 use std::slice;
 use libc::{c_int, c_uint, c_ulong, c_void, mmap, munmap, MAP_SHARED, PROT_READ, PROT_WRITE};
@@ -169,7 +167,7 @@ enum Error {
 type Result<T> = std::result::Result<T, Error>;
 
 fn ioctl(fd: c_int, request: c_ulong, arg: *mut c_void) -> Result<c_int> {
-    let ret = unsafe { libc::ioctl(fd, request, arg) };
+    let ret = unsafe { libc::ioctl(fd, request.try_into().unwrap(), arg) };
     if ret < 0 {
         Err(Error::Ioctl(format!("ioctl {:#x} failed: {}", request, std::io::Error::last_os_error())))
     } else {
@@ -184,7 +182,9 @@ struct DrmDevice {
 impl DrmDevice {
     fn open(path: &str) -> Result<Self> {
         let fd = open(path, OFlag::O_RDWR | OFlag::O_CLOEXEC, Mode::empty())?;
-        Ok(Self { fd: fd.into() })
+        // nix::fcntl::open returns RawFd (i32), convert to OwnedFd
+        let owned_fd = unsafe { OwnedFd::from_raw_fd(fd) };
+        Ok(Self { fd: owned_fd })
     }
 
     fn get_resources(&self) -> Result<drm_mode_card_res> {
@@ -334,7 +334,7 @@ fn main() -> Result<()> {
     println!("Encoder: {} (crtc={})", encoder.encoder_id, encoder.crtc_id);
 
     // Get CRTC and SAVE original state for restoration
-    let original_crtc = drm.get_crtc(encoder.crtc_id)?;
+    let mut original_crtc = drm.get_crtc(encoder.crtc_id)?;
     println!("CRTC: {} (fb={}, x={}, y={})", original_crtc.crtc_id, original_crtc.fb_id, original_crtc.x, original_crtc.y);
     println!("  Original mode: {}x{} @{}Hz", original_crtc.mode.hdisplay, original_crtc.mode.vdisplay, original_crtc.mode.vrefresh);
 
