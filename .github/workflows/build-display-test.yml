@@ -34,13 +34,13 @@ jobs:
           echo "CC=$CLANG_PATH" >> $GITHUB_ENV
           echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$CLANG_PATH" >> $GITHUB_ENV
 
-      - name: Build display-test
+      - name: Build display-test and diag
         working-directory: ./runtime/display-test
         env:
           CC: ${{ env.CC }}
           CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ env.CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER }}
         run: |
-          cargo build --release --target aarch64-linux-android
+          cargo build --release --target aarch64-linux-android --bins
 
       - name: Upload binaries
         uses: actions/upload-artifact@v4
