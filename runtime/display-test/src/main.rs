@@ -1,7 +1,7 @@
 //! Minimal DRM/KMS display test for MediaTek MMSYS on vivo V50 Lite 5G
 //! Tests: open card0, find DSI connector, mode-set, dumb buffer, page-flip, draw gradient.
 
-use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::ptr;
 use std::slice;
 use libc::{c_int, c_uint, c_ulong, c_void, mmap, munmap, MAP_SHARED, PROT_READ, PROT_WRITE};
