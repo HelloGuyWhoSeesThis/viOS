@@ -333,9 +333,12 @@ fn main() -> Result<()> {
     let encoder = drm.get_encoder(connector.encoder_id)?;
     println!("Encoder: {} (crtc={})", encoder.encoder_id, encoder.crtc_id);
 
-    // Get CRTC
-    let mut crtc = drm.get_crtc(encoder.crtc_id)?;
-    println!("CRTC: {} (fb={}, x={}, y={})", crtc.crtc_id, crtc.fb_id, crtc.x, crtc.y);
+    // Get CRTC and SAVE original state for restoration
+    let original_crtc = drm.get_crtc(encoder.crtc_id)?;
+    println!("CRTC: {} (fb={}, x={}, y={})", original_crtc.crtc_id, original_crtc.fb_id, original_crtc.x, original_crtc.y);
+    println!("  Original mode: {}x{} @{}Hz", original_crtc.mode.hdisplay, original_crtc.mode.vdisplay, original_crtc.mode.vrefresh);
+
+    let mut crtc = original_crtc;
 
     // Create dumb buffer
     println!("\nCreating dumb buffer: {}x{} 32bpp...", mode.hdisplay, mode.vdisplay);
@@ -399,11 +402,16 @@ fn main() -> Result<()> {
     let mut _input = String::new();
     std::io::stdin().read_line(&mut _input)?;
 
+    // RESTORE original CRTC state BEFORE cleanup
+    println!("Restoring original display...");
+    drm.set_crtc(&mut original_crtc)?;
+    println!("Original CRTC restored.");
+
     // Cleanup: destroy dumb buffer, unmap
-    println!("Cleaning up...");
+    println!("Cleaning up test resources...");
     unsafe { munmap(fb_ptr, dumb.size as usize); }
     drm.destroy_dumb(dumb.handle)?;
-    println!("Done.");
+    println!("Done. Display should be back to normal.");
 
     Ok(())
 }
