@@ -40,8 +40,7 @@ jobs:
           CC: ${{ env.CC }}
           CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ env.CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER }}
         run: |
-          cargo build --release --target aarch64-linux-android --bin display-test
-          cargo build --release --target aarch64-linux-android --bin diag
+          cargo build --release --target aarch64-linux-android --bins
 
       - name: Upload binaries
         uses: actions/upload-artifact@v4
