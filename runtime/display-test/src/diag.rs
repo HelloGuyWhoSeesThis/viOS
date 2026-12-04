@@ -44,7 +44,7 @@ fn main() {
     println!("\nTesting standard DRM ioctls (ENOTTY = not supported):\n");
 
     for (name, code) in IOCTLS {
-        let ret = unsafe { libc::ioctl(fd.as_raw_fd(), code as i32, std::ptr::null_mut()) };
+        let ret = unsafe { libc::ioctl(fd.as_raw_fd(), *code as i32, std::ptr::null_mut()) };
         let err = std::io::Error::last_os_error();
         let supported = ret >= 0;
         println!("  {:<35} {:#010x} : {} ({})", name, code,
