@@ -1,0 +1,41 @@
+﻿# AGENTS.md — ViOS (vivo V50 Lite 5G / Dimensity 6300)
+
+## iOSOnAnd Tracker
+This port is tracked at: https://hackios.appaiproxy.com/device/vivo-v50-lite-5g
+Follow the iosonand-tracker skill (.claude/skills/iosonand-tracker/SKILL.md; latest at https://hackios.appaiproxy.com/SKILL.md).
+
+### Tracker Update Preferences
+Ask once how tracker updates and release posts should go (auto, ask, off in ~/.config/iosonand/agent-prefs.json).
+Update after a phone boot or release as chosen.
+Always ask and show the file and caption before uploading any image or video.
+Only claim what a log, capture or pushed document shows.
+Also write the language and crate-import rule from step 11 there.
+
+## Language & Crate Import Rules (from project spec §11)
+
+1. **Popular crates.io libraries first** — use standard libraries for formats and protocols:
+   uefi, ndroid-sparse, lzfse_rust, lzma-rs, late2, zip, plist, simple_asn1, object, goblin, gimli, ddr2line, macos-unifiedlogs, ureq, clap, etc.
+
+2. **OneiOS library crates** — import kshaynexus/OneiOS library crates directly in Cargo.toml as Cargo git dependencies (MIT):
+   `
+   oneios-image = { git = "https://github.com/akshaynexus/OneiOS", rev = "<commit>" }
+   `
+   Cargo discovers both workspaces automatically.
+   Host/phone tooling (	ools/oneios-tool/crates/*, Rust 1.95+):
+   - oneios-image, oneios-imagebuild, oneios-tweaks, oneios-ios, oneios-sym, oneios-ksym
+   - oneios-log, oneios-ioslog, oneios-a64, oneios-prelink, oneios-kernel
+   - oneios-phone, oneios-package, oneios-serve, oneios-conf, oneios-json, oneios-common
+   On-device runtime (untime/*, Rust 1.85+):
+   - xh-core, xnuhost-abi, xnuloader, onebridges, onecamera, oneencoder
+   - oneios-display, oneios-switches, xnuhost, oneios-gunyah, drm2kgsl-sys
+
+3. **Existing CLIs** — install and call existing Rust CLIs instead of reimplementing:
+   - cargo install --git https://github.com/akshaynexus/iOSPlus10 op10tool
+   - cargo install --git https://github.com/akshaynexus/OneiOS oneios-tool
+
+4. **Only when nothing above covers it** — write new code in Rust for boot tools, loaders, UEFI applications, host and flashing tools, daemons, services and driver logic behind a thin C/C++ shim.
+   Keep licenses and credit every imported or reused crate.
+   Use C or C++ only where Rust cannot go: XNU itself, IOKit's C++ interfaces, patches to existing C/C++ code, vendor ABIs.
+   No Python in anything that ships or runs on the device. Python is fine for small development scripts.
+
+5. **Android launcher** — use Kotlin for the application UI. Keep privileged operations in a clearly separated backend (Rust daemon).
