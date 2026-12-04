@@ -1,0 +1,52 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(adb shell \"which su\")",
+      "PowerShell(adb shell \"ls -la /system/bin/su /sbin/su /vendor/bin/su 2>/dev/null\")",
+      "PowerShell(adb shell \"getprop ro.boot.verifiedbootstate; getprop ro.boot.flash.locked; getprop ro.debuggable\")",
+      "PowerShell(adb shell \"getprop ro.product.vendor.model; getprop ro.hardware\")",
+      "PowerShell(adb shell \"cat /proc/cpuinfo | head -30\")"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"E:\\ViOS\\tools\\handoff.mjs\" update",
+            "statusMessage": "Updating HANDOFF.md before stopping...",
+            "shell": "powershell"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"E:\\ViOS\\tools\\handoff.mjs\" backup",
+            "statusMessage": "Backing up transcript to HANDOFF.md...",
+            "shell": "powershell"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"E:\\ViOS\\tools\\handoff.mjs\" load",
+            "statusMessage": "Loading latest project state from HANDOFF.md...",
+            "shell": "powershell"
+          }
+        ]
+      }
+    ]
+  }
+}
