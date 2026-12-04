@@ -42,9 +42,11 @@ jobs:
         run: |
           cargo build --release --target aarch64-linux-android
 
-      - name: Upload binary
+      - name: Upload binaries
         uses: actions/upload-artifact@v4
         with:
           name: display-test-aarch64-android
-          path: runtime/display-test/target/aarch64-linux-android/release/display-test
+          path: |
+            runtime/display-test/target/aarch64-linux-android/release/display-test
+            runtime/display-test/target/aarch64-linux-android/release/diag
           retention-days: 30
