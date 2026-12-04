@@ -34,7 +34,7 @@ jobs:
           echo "CC=$CLANG_PATH" >> $GITHUB_ENV
           echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$CLANG_PATH" >> $GITHUB_ENV
 
-      - name: Build display-test and diag
+      - name: Build display-test, diag, and gles-test
         working-directory: ./runtime/display-test
         env:
           CC: ${{ env.CC }}
@@ -42,6 +42,7 @@ jobs:
         run: |
           cargo build --release --target aarch64-linux-android --bin display-test
           cargo build --release --target aarch64-linux-android --bin diag
+          cargo build --release --target aarch64-linux-android --manifest-path ../gles-test/Cargo.toml
 
       - name: Upload binaries
         uses: actions/upload-artifact@v4
@@ -50,4 +51,5 @@ jobs:
           path: |
             runtime/display-test/target/aarch64-linux-android/release/display-test
             runtime/display-test/target/aarch64-linux-android/release/diag
+            runtime/gles-test/target/aarch64-linux-android/release/gles-test
           retention-days: 30
