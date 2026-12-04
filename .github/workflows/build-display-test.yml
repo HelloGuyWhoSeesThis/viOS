@@ -17,21 +17,28 @@ jobs:
         with:
           targets: aarch64-linux-android
 
-      - name: Install Android NDK
-        uses: android-actions/setup-android@v3
-        with:
-          ndk-version: r26d
-          cache: false
-
-      - name: Accept Android licenses
+      - name: Use pre-installed Android NDK
         run: |
-          yes | ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          # GitHub runners have Android SDK at /usr/local/lib/android/sdk
+          # Find NDK
+          NDK_PATH=$(find /usr/local/lib/android/sdk/ndk -maxdepth 1 -mindepth 1 -type d | head -1)
+          if [ -z "$NDK_PATH" ]; then
+            echo "No NDK found, installing r26d..."
+            echo "y" | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125" 2>&1 | tail -20
+            NDK_PATH=$(find /usr/local/lib/android/sdk/ndk -maxdepth 1 -mindepth 1 -type d | head -1)
+          fi
+          echo "NDK_PATH=$NDK_PATH" >> $GITHUB_ENV
+
+          # Set up clang from NDK
+          CLANG_PATH="$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          echo "CC=$CLANG_PATH" >> $GITHUB_ENV
+          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$CLANG_PATH" >> $GITHUB_ENV
 
       - name: Build display-test
         working-directory: ./runtime/display-test
         env:
-          CC: aarch64-linux-android24-clang
-          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: aarch64-linux-android24-clang
+          CC: ${{ env.CC }}
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ env.CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER }}
         run: |
           cargo build --release --target aarch64-linux-android
 
