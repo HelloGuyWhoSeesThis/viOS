@@ -1,0 +1,19 @@
+[package]
+name = "display-test"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+libc = "0.2"
+nix = { version = "0.28", features = ["fs", "event"] }
+thiserror = "1.0"
+byteorder = "1.5"
+
+# For cross-compilation to aarch64-linux-android
+[target.aarch64-linux-android]
+linker = "aarch64-linux-android24-clang"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
