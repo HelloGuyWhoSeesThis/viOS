@@ -1,0 +1,38 @@
+name: Build display-test
+
+on:
+  push:
+    paths:
+      - 'runtime/display-test/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+        with:
+          ndk-version: r27c
+
+      - name: Build display-test
+        working-directory: ./runtime/display-test
+        env:
+          CC: aarch64-linux-android24-clang
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: aarch64-linux-android24-clang
+        run: |
+          cargo build --release --target aarch64-linux-android
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: display-test-aarch64-android
+          path: runtime/display-test/target/aarch64-linux-android/release/display-test
+          retention-days: 30
