@@ -1,5 +1,9 @@
 ﻿# CLAUDE.md — ViOS Project Context
 
+**Before starting any work on this project, READ `HANDOFF.md` first.** It contains the current project state, verified findings, blockers, and next steps. A fresh session must be able to continue from HANDOFF.md without relying on previous conversation.
+
+---
+
 This project ports iOS to the vivo V50 Lite 5G (V2440, Dimensity 6300 / MT6835, Mali-G57 MC2) with a LOCKED bootloader.
 
 ## Non-Negotiable Constraints
