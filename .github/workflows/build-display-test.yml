@@ -43,14 +43,6 @@ jobs:
           cargo build --release --target aarch64-linux-android --bin display-test
           cargo build --release --target aarch64-linux-android --bin diag
 
-      - name: Build gles-test (separate workspace)
-        working-directory: ./runtime/gles-test
-        env:
-          CC: ${{ env.CC }}
-          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ env.CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER }}
-        run: |
-          cargo build --release --target aarch64-linux-android
-
       - name: Upload binaries
         uses: actions/upload-artifact@v4
         with:
@@ -58,5 +50,4 @@ jobs:
           path: |
             runtime/display-test/target/aarch64-linux-android/release/display-test
             runtime/display-test/target/aarch64-linux-android/release/diag
-            runtime/gles-test/target/aarch64-linux-android/release/gles-test
           retention-days: 30
