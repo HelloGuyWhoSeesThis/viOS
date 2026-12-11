@@ -55,6 +55,8 @@ type GLuint = c_uint;
 const GL_COLOR_BUFFER_BIT: GLbitfield = 0x00004000;
 const GL_TRIANGLES: GLenum = 0x0004;
 const GL_FLOAT: GLenum = 0x1406;
+const GL_UNSIGNED_BYTE: GLenum = 0x1401;
+const GL_RGBA: GLenum = 0x1908;
 const GL_ARRAY_BUFFER: GLenum = 0x8892;
 const GL_STATIC_DRAW: GLenum = 0x88E4;
 const GL_VERTEX_SHADER: GLenum = 0x8B31;
@@ -134,6 +136,7 @@ type GLUseProgramFn = unsafe extern "C" fn(GLuint);
 type GLEnableVertexAttribArrayFn = unsafe extern "C" fn(GLuint);
 type GLVertexAttribPointerFn = unsafe extern "C" fn(GLuint, GLint, GLenum, GLboolean, GLsizei, *const c_void);
 type GLDrawArraysFn = unsafe extern "C" fn(GLenum, GLint, GLsizei);
+type GLReadPixelsFn = unsafe extern "C" fn(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, *mut c_void);
 type GLGetStringFn = unsafe extern "C" fn(GLenum) -> *const c_char;
 type GLGetErrorFn = unsafe extern "C" fn() -> GLenum;
 
@@ -214,6 +217,7 @@ fn main() -> Result<()> {
         let gl_enable_vertex_attrib_array: Symbol<GLEnableVertexAttribArrayFn> = gles_lib_loaded.get(b"glEnableVertexAttribArray\0")?;
         let gl_vertex_attrib_pointer: Symbol<GLVertexAttribPointerFn> = gles_lib_loaded.get(b"glVertexAttribPointer\0")?;
         let gl_draw_arrays: Symbol<GLDrawArraysFn> = gles_lib_loaded.get(b"glDrawArrays\0")?;
+        let gl_read_pixels: Symbol<GLReadPixelsFn> = gles_lib_loaded.get(b"glReadPixels\0")?;
         let gl_get_string: Symbol<GLGetStringFn> = gles_lib_loaded.get(b"glGetString\0")?;
         let gl_get_error: Symbol<GLGetErrorFn> = gles_lib_loaded.get(b"glGetError\0")?;
 
@@ -418,16 +422,32 @@ fn main() -> Result<()> {
         gl_enable_vertex_attrib_array(1); // color
         gl_vertex_attrib_pointer(1, 3, GL_FLOAT, 0, (5 * 4) as GLsizei, (2 * 4) as *const c_void);
 
-        // Clear and draw
+        // Clear, render and verify render/readback
         gl_viewport(0, 0, 64, 64);
         gl_clear_color(0.1, 0.1, 0.1, 1.0);
         gl_clear(GL_COLOR_BUFFER_BIT);
+
+        let mut bg = [0u8; 4];
+        gl_read_pixels(32, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, bg.as_mut_ptr() as *mut c_void);
+        let _ = gl_get_error();
+
         gl_draw_arrays(GL_TRIANGLES, 0, 3);
 
-        // Check for errors
+        // Check draw errors, then read back the rendered center pixel
         let err = gl_get_error();
         if err != 0 {
             println!("GLES Error after draw: 0x{:x}", err);
+        }
+
+        let mut pixel = [0u8; 4];
+        gl_read_pixels(32, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.as_mut_ptr() as *mut c_void);
+        let read_err = gl_get_error();
+        println!("Readback pixel (center): RGBA {:?}; background RGBA {:?}", pixel, bg);
+        if err != 0 || read_err != 0 {
+            return Err(Error::GLES(format!("GLES error before readback=0x{err:x}, readback=0x{read_err:x}")));
+        }
+        if pixel == bg {
+            return Err(Error::GLES("render/readback check failed: center pixel unchanged".to_string()));
         }
 
         // Swap buffers (for pbuffer, this is a no-op but good practice)
@@ -436,7 +456,7 @@ fn main() -> Result<()> {
             println!("Warning: eglSwapBuffers returned FALSE");
         }
 
-        println!("\n*** Triangle rendered to pbuffer (offscreen) ***");
+        println!("\n*** Triangle rendered + read back from pbuffer (offscreen) ***");
         println!("GLES 3.1 vendor lib test: PASSED");
         println!("Check: Mali-G57 supports GLES 3.1 via vendor libmali.so");
 
