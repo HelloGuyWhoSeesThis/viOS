@@ -25,6 +25,7 @@ const EGL_NO_SURFACE: EGLSurface = 0 as _;
 
 const EGL_OPENGL_ES_API: EGLenum = 0x30A2;
 const EGL_OPENGL_ES3_BIT: EGLint = 0x0004;
+const EGL_PBUFFER_BIT: EGLint = 0x0001;
 const EGL_RED_SIZE: EGLint = 0x3024;
 const EGL_GREEN_SIZE: EGLint = 0x3025;
 const EGL_BLUE_SIZE: EGLint = 0x3026;
@@ -32,7 +33,6 @@ const EGL_ALPHA_SIZE: EGLint = 0x3027;
 const EGL_DEPTH_SIZE: EGLint = 0x3028;
 const EGL_STENCIL_SIZE: EGLint = 0x3029;
 const EGL_SURFACE_TYPE: EGLint = 0x3033;
-const EGL_WINDOW_BIT: EGLint = 0x0004;
 const EGL_RENDERABLE_TYPE: EGLint = 0x3040;
 const EGL_CONTEXT_MAJOR_VERSION: EGLint = 0x3098;
 const EGL_CONTEXT_MINOR_VERSION: EGLint = 0x30FB;
@@ -258,7 +258,7 @@ fn main() -> Result<()> {
             EGL_ALPHA_SIZE, 8,
             EGL_DEPTH_SIZE, 24,
             EGL_STENCIL_SIZE, 8,
-            EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+            EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
             EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
             EGL_NONE,
         ];
@@ -273,7 +273,8 @@ fn main() -> Result<()> {
 
         // Create GLES 3.1 context
         let context_attribs = [
-            EGL_CONTEXT_CLIENT_VERSION, 3,
+            EGL_CONTEXT_MAJOR_VERSION, 3,
+            EGL_CONTEXT_MINOR_VERSION, 1,
             EGL_NONE,
         ];
         let context = egl_create_context(display, config, EGL_NO_CONTEXT, context_attribs.as_ptr());
