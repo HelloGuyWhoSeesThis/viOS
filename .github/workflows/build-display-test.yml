@@ -90,3 +90,30 @@ jobs:
           name: gles-test-aarch64-android
           path: runtime/gles-test/target/aarch64-linux-android/release/gles-test
           retention-days: 30
+
+  build-diag-readonly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use pre-installed Android NDK
+        run: |
+          NDK_PATH=$(find /usr/local/lib/android/sdk/ndk -maxdepth 1 -mindepth 1 -type d | head -1)
+          if [ -z "$NDK_PATH" ]; then
+            echo "No NDK found, installing r26d..."
+            echo "y" | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125" 2>&1 | tail -20
+            NDK_PATH=$(find /usr/local/lib/android/sdk/ndk -maxdepth 1 -mindepth 1 -type d | head -1)
+          fi
+          CLANG_PATH="$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          echo "CLANG_PATH=$CLANG_PATH" >> $GITHUB_ENV
+
+      - name: Build diag-readonly
+        working-directory: ./runtime/display-test
+        run: $CLANG_PATH -std=c11 -O2 -Wall -Wextra -o diag-readonly src/diag-readonly.c
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: diag-readonly-aarch64-android
+          path: runtime/display-test/diag-readonly
+          retention-days: 30
