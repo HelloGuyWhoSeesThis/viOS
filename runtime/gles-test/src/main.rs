@@ -88,13 +88,13 @@ struct LoadedLib {
 
 impl LoadedLib {
     fn load(path: &str) -> Result<Self> {
-        Library::new(path)
+        unsafe { Library::new(path) }
             .map(|lib| Self { lib })
             .map_err(|e| Error::Library(format!("{}: {}", path, e)))
     }
 
     unsafe fn get<T>(&self, name: &[u8]) -> Result<Symbol<T>> {
-        self.lib.get(name).map_err(|e| Error::Symbol(format!("{}: {}", String::from_utf8_lossy(name), e)))
+        unsafe { self.lib.get(name) }.map_err(|e| Error::Symbol(format!("{}: {}", String::from_utf8_lossy(name), e)))
     }
 }
 
@@ -142,20 +142,6 @@ fn main() -> Result<()> {
     println!();
 
     // Try loading EGL from common vendor paths
-    let egl_paths = [
-        "/vendor/lib64/libEGL.so",
-        "/vendor/lib64/egl/libEGL.so",
-        "/system/lib64/libEGL.so",
-        "/system/lib64/egl/libEGL.so",
-    ];
-
-    let gles_paths = [
-        "/vendor/lib64/libGLESv2.so",
-        "/vendor/lib64/egl/libGLESv2.so",
-        "/system/lib64/libGLESv2.so",
-        "/system/lib64/egl/libGLESv2.so",
-    ];
-
     // Load EGL
     let mut egl_lib = None;
     for path in &["/vendor/lib64/libEGL.so", "/vendor/lib64/egl/libEGL.so", "/system/lib64/libEGL.so", "/system/lib64/egl/libEGL.so"] {
