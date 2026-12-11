@@ -24,5 +24,5 @@ This project ports iOS to the vivo V50 Lite 5G (V2440, Dimensity 6300 / MT6835, 
 - hakios-mt6768 / xnu-kernel-mtk-helio — MediaTek XNU patches (MT6768/69, Mali-G52)
 
 ## Tracker
-Device slug: ivo-v50-lite-5g
-Repo: hamza/vios-mtk (to be created)
+Device slug: vivo-v50-lite-5g
+Repo: hamzaphone34861-ship-it/viOS
