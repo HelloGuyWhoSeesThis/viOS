@@ -1,5 +1,5 @@
 # HANDOFF.md — viOS Project State
-*Last updated: 12/4/2026, 1:28:26 PM local time*
+*Last updated: 12/10/2026, 1:12:00 PM local time*
 
 ---
 
@@ -61,6 +61,7 @@
 ## 4. Verified Hardware & Compatibility Findings
 
 ### Verified Facts
+- **Android vendor GLES:** `gles-test` on V2440 verified **OpenGL ES renderer `ARM Mali-G57 MC2`**, runtime **OpenGL ES 3.2 v1.r38p1**, GLES 3.1 shader compilation/linking, triangle rendering, and `glReadPixels` readback. Center RGBA `[131, 58, 66, 255]` vs background `[26, 26, 26, 255]`. This is **not** Panfrost, iOS, Metal, or CoreAnimation proof. See `docs/gles-test-v2440.md`.
 - **Device Root:** DFRoot + KazeSU grants functional `su` (`uid=0(root)`).
 - **Persistent Data Directory:** Created `/data/iOS_data` on device (mode `0777`).
 - **DRM Node:** `/dev/dri/card0` exists (`14000000.dispsys_config`), mapped to display system.
@@ -109,6 +110,7 @@
 - GPU module check: `mali_kbase_mt6835` loaded (closed), `panfrost` not present (EXPECTED)
 - Display DT: `mediatek,mt6835-mmsys` at `0x14000000`, DSI panel `pd2435,tm,nt37703a,vdo` (VERIFIED)
 - Touch DT: `goodix_sidefp`, `goodix_udfp`, `focaltech_sidefp` + virtual `vivo_ts` (event4) (VERIFIED)
+- `gles-test` CI + phone run on V2440: `display-test`, `diag`, `gles-test` CI builds; Android vendor Mali GLES render + `glReadPixels` readback PASS; no iOS/GPU-compositing claim.
 
 ---
 
