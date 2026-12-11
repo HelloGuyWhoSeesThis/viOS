@@ -106,6 +106,7 @@ type EGLChooseConfigFn = unsafe extern "C" fn(EGLDisplay, *const EGLint, *mut EG
 type EGLCreateContextFn = unsafe extern "C" fn(EGLDisplay, EGLConfig, EGLContext, *const EGLint) -> EGLContext;
 type EGLMakeCurrentFn = unsafe extern "C" fn(EGLDisplay, EGLSurface, EGLSurface, EGLContext) -> EGLBoolean;
 type EGLCreatePbufferSurfaceFn = unsafe extern "C" fn(EGLDisplay, EGLConfig, *const EGLint) -> EGLSurface;
+type EGLGetErrorFn = unsafe extern "C" fn() -> EGLint;
 type EGLDestroySurfaceFn = unsafe extern "C" fn(EGLDisplay, EGLSurface) -> EGLBoolean;
 type EGLDestroyContextFn = unsafe extern "C" fn(EGLDisplay, EGLContext) -> EGLBoolean;
 type EGLTerminateFn = unsafe extern "C" fn(EGLDisplay) -> EGLBoolean;
@@ -183,6 +184,7 @@ fn main() -> Result<()> {
         let egl_create_context: Symbol<EGLCreateContextFn> = egl_lib.get(b"eglCreateContext\0")?;
         let egl_make_current: Symbol<EGLMakeCurrentFn> = egl_lib.get(b"eglMakeCurrent\0")?;
         let egl_create_pbuffer_surface: Symbol<EGLCreatePbufferSurfaceFn> = egl_lib.get(b"eglCreatePbufferSurface\0")?;
+        let egl_get_error: Symbol<EGLGetErrorFn> = egl_lib.get(b"eglGetError\0")?;
         let egl_destroy_surface: Symbol<EGLDestroySurfaceFn> = egl_lib.get(b"eglDestroySurface\0")?;
         let egl_destroy_context: Symbol<EGLDestroyContextFn> = egl_lib.get(b"eglDestroyContext\0")?;
         let egl_terminate: Symbol<EGLTerminateFn> = egl_lib.get(b"eglTerminate\0")?;
@@ -222,6 +224,7 @@ fn main() -> Result<()> {
         let egl_create_context: Symbol<EGLCreateContextFn> = egl_lib.get(b"eglCreateContext\0")?;
         let egl_make_current: Symbol<EGLMakeCurrentFn> = egl_lib.get(b"eglMakeCurrent\0")?;
         let egl_create_pbuffer_surface: Symbol<EGLCreatePbufferSurfaceFn> = egl_lib.get(b"eglCreatePbufferSurface\0")?;
+        let egl_get_error: Symbol<EGLGetErrorFn> = egl_lib.get(b"eglGetError\0")?;
         let egl_destroy_surface: Symbol<EGLDestroySurfaceFn> = egl_lib.get(b"eglDestroySurface\0")?;
         let egl_destroy_context: Symbol<EGLDestroyContextFn> = egl_lib.get(b"eglDestroyContext\0")?;
         let egl_terminate: Symbol<EGLTerminateFn> = egl_lib.get(b"eglTerminate\0")?;
@@ -289,9 +292,11 @@ fn main() -> Result<()> {
             EGL_HEIGHT, 64,
             EGL_NONE,
         ];
+        let _ = egl_get_error();
         let surface = egl_create_pbuffer_surface(display, config, pbuffer_attribs.as_ptr());
         if surface == EGL_NO_SURFACE {
-            return Err(Error::EGL("eglCreatePbufferSurface failed".to_string()));
+            let err = egl_get_error();
+            return Err(Error::EGL(format!("eglCreatePbufferSurface failed (eglGetError=0x{err:x})")));
         }
         println!("Created pbuffer surface: {:p}", surface);
 
