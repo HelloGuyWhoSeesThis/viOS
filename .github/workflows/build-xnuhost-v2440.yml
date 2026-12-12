@@ -75,6 +75,7 @@ jobs:
           # build.sh resolves OUT relative to its own directory (xnuhost/testkernel/), not the
           # caller.  With working-directory=oneios/runtime the ELF lands at ./out/testkernel.elf.
           sh xnuhost/testkernel/build.sh out/testkernel.elf
+        working-directory: oneios/runtime
           cargo run --quiet -p xnuloader --bin mkkernel -- \
             out/testkernel.elf out/testimage/kernel.kc out/testimage/os.img
           ls -l out/testimage
