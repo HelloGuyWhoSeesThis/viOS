@@ -94,7 +94,7 @@
 ---
 
 ## 6. Implemented Features & Changed Files
-- Repository initialized at `E:\ViOS` and pushed to `https://github.com/hamzaphone34861-ship-it/viOS` (private).
+- Repository initialized at `E:\ViOS` and pushed to `https://github.com/hamzaphone34861-ship-it/viOS` (private). **Renamed 2026-12-12 for privacy (the old account name contained the user's real name/email): the canonical URL is now `https://github.com/HelloGuyWhoSeesThis/viOS`; the old URL redirects.**
 - Tracker registered: `vivo-v50-lite-5g` with lineage to `LittleStar-OuO/UniXNU-tb365fc`, GPU area `in-progress`.
 - Created `CLAUDE.md`, `AGENTS.md`, `.gitignore`, `.claude/skills/iosonand-tracker/SKILL.md`.
 - Created `/data/iOS_data` on phone via root.

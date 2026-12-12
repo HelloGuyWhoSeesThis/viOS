@@ -25,4 +25,4 @@ This project ports iOS to the vivo V50 Lite 5G (V2440, Dimensity 6300 / MT6835, 
 
 ## Tracker
 Device slug: vivo-v50-lite-5g
-Repo: hamzaphone34861-ship-it/viOS
+Repo: HelloGuyWhoSeesThis/viOS (renamed from hamzaphone34861-ship-it/viOS for privacy; old URL redirects)

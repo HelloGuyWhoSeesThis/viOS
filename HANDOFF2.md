@@ -1,8 +1,9 @@
 # HANDOFF2 — ViOS: iOS on vivo V50 Lite 5G (V2440)
 
 **Snapshot date:** Friday, 2026-12-11  
-**Repository:** `E:\ViOS`, branch `master`, remote `https://github.com/hamzaphone34861-ship-it/viOS.git`  
+**Repository:** `E:\ViOS`, branch `master`, remote `https://github.com/HelloGuyWhoSeesThis/viOS.git`  
 **Snapshot `HEAD`:** `7cdecd383ee22b98782072e491662da9c333707f` (`7cdecd3`)  
+**Post-snapshot edits (2026-12-12):** the GitHub account/repo was renamed to `HelloGuyWhoSeesThis/viOS` for privacy (the old account name contained the user's real name/email; the old URL still redirects, gist URLs resolve under both names); the user's safety rule was added; remote `origin` now points at the new URL. No code or evidence content changed.
 **Source:** current conversation, repo contents, committed `HANDOFF.md`, `CLAUDE.md`, `AGENTS.md`, source, generated test evidence, GitHub CI output, phone output, tracker output, and cited public sources.  
 **Accuracy rule:** **verified** means directly observed in repo, phone output, CI, or tracker; **repo-recorded** means `HANDOFF.md`/project docs claim it but it was not independently rechecked in every test; **research** means checked against external docs/source; **assumption** means planned inference, not proof; **unfinished** means not implemented or not tested. **Nothing below invents iOS success.**
 
@@ -24,7 +25,7 @@ The project, called **ViOS** in repo docs, aims to run **Apple iOS on an Android
 - **Current `diag-readonly` is safe by construction:** read-only queries only; no CRTC write, framebuffer creation, page flip, property write, buffer creation/destruction, master acquisition, flashing, reboot, or modeset. **It cannot normally brick just because an ioctl returns an error.**
 - Original `diag`, `display-test`, `gles-test`, `HANDOFF.md`, `CLAUDE.md`, `AGENTS.md`, and all pre-existing files were **not replaced**. Step 2 added separate `diag-readonly`.
 - GitHub repo + iOSOnAnd tracker were updated. **No image/video uploaded.** No vendor files, Apple IPSW, kernelcache, firmware, serial, account, location, key, or personal data added.
-- Before creating `HANDOFF2.md`, only `.transcript-backups/`, `Platform-Tools/`, `artifacts/` were untracked; preserve them. `HANDOFF2.md` is the only file added for this handoff request; no existing files are modified by it.
+- Before creating `HANDOFF2.md`, only `.transcript-backups/`, `Platform-Tools/`, `artifacts/` were untracked; preserve them. `HANDOFF2.md` was created as a new file; no existing file was modified when it was created.
 - **Next:** reactivate DFRoot + KazeSU, grant Shell/root, verify `su`, run **only** `diag-readonly`, save sanitized output, push + track. **No display modeset. No replacement. No flashing.**
 
 ---
@@ -37,7 +38,7 @@ Port **Apple’s iOS** to run on the connected Android phone as a **phone-native
 
 ### Hard user constraints
 
-- **New rule (2026-12-12, highest priority): if anything has a chance of bricking the phone or losing data, do not do it.** "Chance" is enough to stop. Assume non-zero risk unless a read-only, unprivileged, reversible test proves otherwise. Ask and wait for an explicit yes when any risk exists. This rule is also recorded at the top of `AGENTS.md`.
+- **New rule (2026-12-12, highest priority): if anything has a chance of bricking the phone or losing data, do not do it.** "Chance" is enough to stop. Assume non-zero risk unless a read-only, unprivileged, reversible test proves otherwise. Ask and wait for an explicit yes when any risk exists. **Persistence test (user's own wording): if an action leaves nothing behind after a reboot, it is allowed — but ask first.** Anything that survives a reboot (partition/NVRAM writes, flashed images, installed system apps, lasting `/data` changes) counts as a brick/data-loss risk and needs an explicit yes. This rule is also recorded at the top of `AGENTS.md`.
 - Target phone connected over ADB.
 - **Bootloader MUST remain locked.**
 - No unlocking.
@@ -53,8 +54,8 @@ Port **Apple’s iOS** to run on the connected Android phone as a **phone-native
 - **Persistent iOS data across sessions**, stored in `/data` without repartitioning; `/data/iOS_data` created; intended `ios.img`, but **`ios.img` not yet created**.
 - **Whenever possible, ask iOSOnAnd + GitHub repo to be kept updated.** User later said “just keep updating the iOSOnAnd tracker and the GitHub repo.”
 - Tracker: **`https://hackios.appaiproxy.com/device/vivo-v50-lite-5g`**.
-- GitHub: **`https://github.com/hamzaphone34861-ship-it/viOS`**.
-- User can switch between **Claude (freeLLMAPI)** / other agents; this file must preserve context because context windows fill. `CLAUDE.md` says read `HANDOFF.md`; this `HANDOFF2.md` is the additional full handoff and **does not modify existing files**.
+- GitHub: **`https://github.com/HelloGuyWhoSeesThis/viOS`**.
+- User can switch between **Claude (freeLLMAPI)** / other agents; this file must preserve context because context windows fill. `CLAUDE.md` says read `HANDOFF.md`; this `HANDOFF2.md` is the additional full handoff; it was created without modifying existing files, then edited only for the 2026-12-12 safety rule and repo rename.
 - Language/crate rules in `AGENTS.md`; see §13.
 
 ### Conversation corrections / clarifications from user
@@ -302,7 +303,7 @@ From `HANDOFF.md`, `CLAUDE.md`, `AGENTS.md`:
 - **`artifacts`** untracked `diag`, `display-test`, plus other local outputs; preserve. 
 - **`.transcript-backups`** untracked; preserve.
 - `E:\Control center stuff\platform-tools\adb.exe`.
-- **Remote** `origin` `hamzaphone34861-ship-it/viOS`, branch `master`, pushed. Private per GitHub check; tracker sources use public Gists. 
+- **Remote** `origin` `HelloGuyWhoSeesThis/viOS`, branch `master`, pushed. Private per GitHub check; tracker sources use public Gists. 
 - **CLI** `C:\Users\hamza\.local\share\iosonand\cli.mjs`, SHA-256 checked `3A9E6FA3…CBE4`, full CLI read; `TRACKER_URL`/`--url https://hackios.appaiproxy.com`; **not committed**. `cli.mjs` SHA must be rechecked if it changes. Node `v24.22.3`; Python not used. 
 - **Phone staging** `/data/local/tmp`; test names `gles-test`, `diag-readonly`, `diag`; intended iOS `/data/iOS_data`. 
 - **Repo `HANDOFF` says `Cargo.lock`, `app`, `board` etc.** only if verified; currently no Cargo workspace at `E:\ViOS`; separate `runtime` packages.
@@ -365,8 +366,8 @@ From `HANDOFF.md`, `CLAUDE.md`, `AGENTS.md`:
   ```
 - `/dev/dri/card0 crw-rw---- system system`.
 - No DRM output. 
-- Public sanitized source: `https://gist.github.com/hamzaphone34861-ship-it/568984a151b8286d8823bf5e95d26e5e`.
-- Step1 public sanitized source: `https://gist.github.com/hamzaphone34861-ship-it/a4281e12aae244a6b062418100d4d045`.
+- Public sanitized source: `https://gist.github.com/HelloGuyWhoSeesThis/568984a151b8286d8823bf5e95d26e5e`.
+- Step1 public sanitized source: `https://gist.github.com/HelloGuyWhoSeesThis/a4281e12aae244a6b062418100d4d045`.
 - **No replacement** `diag`. 
 - **C source safety** query list. 
 - **C source correctness** source pinned against Linux `drm.h`,`drm_mode.h`; phone run can't prove resources. 
@@ -484,7 +485,7 @@ From `HANDOFF.md`, `CLAUDE.md`, `AGENTS.md`:
 - **Model:** `V2440`
 - **SoC:** `MediaTek Dimensity 6300 (MT6835)` / repo says `MT6835T`
 - **GPU:** `Mali-G57 MC2`, `Mali Valhall (JM)`, `Panfrost`, `Mali-G57`; no `accel` GPU record; no GPU issues listed on V2440 at snapshot.
-- **Repo:** `hamzaphone34861-ship-it/viOS`, branch ``, URL `https://github.com/hamzaphone34861-ship-it/viOS`, `kind=fork`, `mode=native`, `verified=fork-claim`, `supports claimed`. 
+- **Repo:** `HelloGuyWhoSeesThis/viOS`, branch ``, URL `https://github.com/HelloGuyWhoSeesThis/viOS`, `kind=fork`, `mode=native`, `verified=fork-claim`, `supports claimed`. 
 - **Tracker base:** `LittleStar-OuO/UniXNU-tb365fc`, relation `fork-of`. **Not Open Mapple.** 
 - **`best_result`:** currently `Step1 Android Mali-G57 render/readback; Step2 read-only DRM diag built; V2440 run blocked EACCES; no iOS.` 
 - **Page:** `https://hackios.appaiproxy.com/device/vivo-v50-lite-5g`. 
@@ -524,17 +525,17 @@ node ~/.local/share/iosonand/cli.mjs status-set vivo-v50-lite-5g gles in-progres
 
 node ~/.local/share/iosonand/cli.mjs fork-list --device vivo-v50-lite-5g
 node ~/.local/share/iosonand/cli.mjs fork-sync \
-  --repo hamzaphone34861-ship-it/viOS \
+  --repo HelloGuyWhoSeesThis/viOS \
   --device vivo-v50-lite-5g \
   --best-result "..."
 
-node ~/.local/share/iosonand/cli.mjs repo-add hamzaphone34861-ship-it/viOS \
+node ~/.local/share/iosonand/cli.mjs repo-add HelloGuyWhoSeesThis/viOS \
   --device vivo-v50-lite-5g
-node ~/.local/share/iosonand/cli.mjs repo-add hamzaphone34861-ship-it/viOS \
+node ~/.local/share/iosonand/cli.mjs repo-add HelloGuyWhoSeesThis/viOS \
   --new-device "vivo V50 Lite 5G" --model V2440 --soc "MediaTek Dimensity 6300 (MT6835)"
-node ~/.local/share/iosonand/cli.mjs repo-lineage hamzaphone34861-ship-it/viOS \
+node ~/.local/share/iosonand/cli.mjs repo-lineage HelloGuyWhoSeesThis/viOS \
   --base LittleStar-OuO/UniXNU-tb365fc --relation fork-of
-node ~/.local/share/iosonand/cli.mjs repo-lineage hamzaphone34861-ship-it/viOS \
+node ~/.local/share/iosonand/cli.mjs repo-lineage HelloGuyWhoSeesThis/viOS \
   --base OTHER/REPO --relation uses
 ```
 
@@ -861,11 +862,12 @@ Read E:\ViOS\HANDOFF2.md, HANDOFF.md, CLAUDE.md, AGENTS.md.
 Continue ViOS on vivo V50 Lite 5G V2440 / MT6835 / Mali-G57.
 SAFETY RULE (user, 2026-12-12, highest priority): if anything has a chance of
 bricking the phone or losing data, do not do it — ask and wait for explicit yes.
+An action that leaves nothing behind after a reboot is allowed, but still ask first.
 Constraints: LOCKED bootloader; no unlock/flash/repartition; nothing flashed;
 temporary DFRoot + KazeSU root only; no hard-to-undo changes without explicit approval.
 Approach: OneiOS-style xnuhost, XNU as Android/Linux userspace process; Kotlin + Rust app/daemon;
 nothing flashed; returns to Android. No iOS claimed yet.
-Repo: E:\ViOS, hamzaphone34861-ship-it/viOS, master.
+Repo: E:\ViOS, HelloGuyWhoSeesThis/viOS, master.
 Tracker: https://hackios.appaiproxy.com/device/vivo-v50-lite-5g.
 Step1 verified Android Mali-G57 render + readback, not iOS.
 Step2 diag-readonly added separately; original diag unchanged; phone result EACCES; no DRM read; no modeset.

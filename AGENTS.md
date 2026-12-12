@@ -3,6 +3,7 @@
 ## Safety Rule (highest priority — user rule, 2026-12-12)
 **If anything has a chance of bricking the phone or losing data, do not do it.**
 - "Chance" is enough to stop, not just "likely." Ask the user and wait for an explicit yes when any risk exists.
+- **Persistence test (user, 2026-12-12): if an action leaves nothing behind after a reboot, it is allowed — but still ask first.** Everything that survives a reboot (partition/NVRAM writes, flashed images, installed system apps, `/data` changes meant to last) is treated as a brick/data-loss risk and needs an explicit yes.
 - Assume non-zero risk unless a read-only, unprivileged, reversible test proves otherwise.
 - Never modeset/write DRM/KMS state, never write MTK partitions or `nvram`/`nvdata`/`nvcfg`/`protect1`/`protect2`/`persist`, never reflash, never unlock, never `adb remount`, never repartition, never format/wipe `/data`.
 - Never overwrite or delete a working component (`diag`, vendor blobs, boot assets) in place; test a copy in memory / `/data/local/tmp` only.
