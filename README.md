@@ -1,0 +1,130 @@
+# ViOS
+
+Running **iOS on a vivo V50 Lite 5G (V2440 / MediaTek MT6835 Dimensity 6300 / Mali-G57
+MC2)** without unlocking the bootloader, without flashing anything, and with Android left
+intact so a restart always comes back.
+
+The approach is OneiOS-style **hosted XNU** (`xnuhost`): Apple's XNU is built as an
+AArch64 binary and run as an ordinary Linux userspace process underneath Android, instead
+of being flashed as a boot image or run in a software CPU emulator.
+
+> **Status: no iOS boot yet.** Nothing in this repository has booted iOS, XNU, SpringBoard
+> or Metal. What *is* proven is listed below, with links to the logs.
+
+## Status
+
+| Area | State | Proof |
+|---|---|---|
+| Android host GLES render + readback on the phone | **works** (test binary only) | [`docs/gles-test-v2440.md`](docs/gles-test-v2440.md) — `OpenGL ES 3.2 v1.r38p1`, `ARM`, `Mali-G57 MC2`, center pixel `[131,58,66,255]` vs background `[26,26,26,255]` |
+| Read-only DRM probe (`diag-readonly`) | **built in CI; blocked on the phone** | [`docs/diag-readonly-v2440.md`](docs/diag-readonly-v2440.md) — `open /dev/dri/card0 O_RDONLY` → `errno=13 EACCES`, no root shell at the time |
+| XNU build / `xnuhost` bring-up | not started | — |
+| Display takeover, touch, GPU, Wi-Fi, audio, storage | not started | — |
+| iOS, Metal, CoreAnimation, SpringBoard | not proven | — |
+
+Tracker: <https://hackios.appaiproxy.com/device/vivo-v50-lite-5g>
+
+## The phone
+
+- vivo V50 Lite 5G, model **V2440**
+- MediaTek **MT6835** (Dimensity 6300): 2× Cortex-A76 + 6× Cortex-A55
+- **Mali-G57 MC2** (Valhall), vendor GLES driver, `/dev/mali0`, `/dev/dri/card0`
+- 8–12 GB RAM, Android 16
+- Bootloader **locked**; temporary root only (DFRoot + KazeSU), nothing persistent
+
+## How it is meant to work
+
+1. **Host** — a Kotlin Android app starts a privileged Rust daemon (temporary root), which
+   prepares the iOS environment from `/data/iOS_data`.
+2. **XNU** — the kernel runs as a userspace process (`vm-backend=xnuhost`), sharing the
+   Android kernel rather than replacing it.
+3. **Drivers** — display through DRM/KMS, GPU through GLES (Panfrost is a later option),
+   touch through `evdev`.
+4. **Return** — stopping the daemon (or a reboot) leaves Android exactly as it was. iOS
+   data persists in `/data/iOS_data`; no partition is created or formatted.
+
+No `fastboot`, no recovery, no `adb remount`, no repartitioning, no replaced vendor blobs.
+
+## Repository layout
+
+```
+runtime/gles-test/       Rust EGL/GLES 3.1 render + readback test (host graphics sanity)
+runtime/display-test/    Rust DRM test (display-test, diag) and the read-only C probe
+                         src/diag-readonly.c — documented read-only DRM queries only
+docs/                    evidence from real phone runs, plus tracker notes
+tools/handoff.mjs        session handoff helper
+HANDOFF.md, HANDOFF2.md  full project state and history
+AGENTS.md, CLAUDE.md     rules for agents working in this repo
+.github/workflows/       cross-compiles everything for aarch64-linux-android
+```
+
+## Build
+
+Everything is cross-compiled by GitHub Actions for `aarch64-linux-android`; no local NDK
+is required if you use CI.
+
+- Workflow: [`.github/workflows/build-display-test.yml`](.github/workflows/build-display-test.yml)
+- Artifacts: `display-test-aarch64-android`, `gles-test-aarch64-android`,
+  `diag-readonly-aarch64-android` (30-day retention)
+
+Locally, with Rust and the Android NDK:
+
+```sh
+export CC=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$CC
+
+cd runtime/gles-test && cargo build --release --target aarch64-linux-android
+cd ../display-test && cargo build --release --target aarch64-linux-android --bin display-test
+cd ../display-test && $CC -std=c11 -O2 -Wall -Wextra -o diag-readonly src/diag-readonly.c
+```
+
+## Test on the phone
+
+Temporary test binaries go to `/data/local/tmp` only:
+
+```sh
+adb push runtime/gles-test/target/aarch64-linux-android/release/gles-test /data/local/tmp/
+adb shell /data/local/tmp/gles-test
+```
+
+The read-only DRM probe needs a root shell because `/dev/dri/card0` is `system:system`:
+
+```sh
+adb shell su -c /data/local/tmp/diag-readonly
+```
+
+**Do not run `display-test` or `diag` on a device you care about.** `display-test` attempts
+a modeset and `diag` issues unsafe ioctls; both predate `diag-readonly` and are kept only
+for reference.
+
+## Safety rules
+
+The project's hard rules are in [`AGENTS.md`](AGENTS.md). In short:
+
+- The bootloader stays locked. No unlock, no `fastboot flash`/`boot`, no recovery, no
+  repartitioning, no `adb remount`.
+- Nothing is flashed. Anything that survives a reboot is treated as a data-loss/brick risk
+  and is not done.
+- Working components are never replaced in place; new behaviour is tested as a separate
+  binary in `/data/local/tmp` first.
+- Only what a log, capture or pushed document shows is claimed.
+
+## Prior art and credits
+
+- [OneiOS](https://github.com/akshaynexus/OneiOS) — hosted XNU, `xnuhost`, iOS runtime
+  bridges (MIT)
+- [UniXNU](https://github.com/LittleStar-OuO/UniXNU-tb365fc) — the lineage this port starts
+  from on the tracker
+- The Android, Mesa/Panfrost and XNU projects whose documentation the drivers follow
+
+Not related to, and deliberately not built on, Open Mapple: that route needs an unlocked
+bootloader.
+
+## Tracker
+
+The per-area status lives on iOSOnAnd:
+<https://hackios.appaiproxy.com/device/vivo-v50-lite-5g>
+
+## License
+
+No license file has been chosen for this repository yet. Imported crates and referenced
+projects keep their own licenses.
