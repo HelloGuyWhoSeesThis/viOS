@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 HelloGuyWhoSeesThis
 //! Diagnostic: probe what DRM ioctls are supported on this device
 
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};

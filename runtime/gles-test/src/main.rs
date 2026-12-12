@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 HelloGuyWhoSeesThis
 //! GLES 3.1 test using vendor libEGL.so / libGLESv2.so
 //!
 //! Minimal test: dlopen vendor libs, create EGL/GLES context, render triangle.

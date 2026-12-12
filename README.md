@@ -126,5 +126,19 @@ The per-area status lives on iOSOnAnd:
 
 ## License
 
-No license file has been chosen for this repository yet. Imported crates and referenced
-projects keep their own licenses.
+**GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [`LICENSE`](LICENSE).
+
+Copyright (C) 2026 HelloGuyWhoSeesThis.
+
+You may fork, modify and redistribute this project, including commercially, but a
+distributed derivative must stay under the GPL and ship its source. It cannot be taken
+closed-source.
+
+Third-party work keeps its own license and is not relicensed by the above:
+
+- crates.io dependencies (`libc`, `nix`, `thiserror`, `libloading`, `bitflags`) — MIT or
+  Apache-2.0, both compatible with the GPL
+- [OneiOS](https://github.com/akshaynexus/OneiOS) — MIT; its notices stay with any code
+  taken from it
+- XNU / Apple source — APSL-2.0; only relevant once kernel code is actually distributed
+- MediaTek, ARM and vivo blobs and firmware — their own terms; none are included here

@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 HelloGuyWhoSeesThis
+ */
 // Read-only DRM diagnostic. Does not create buffers, change CRTCs, flip pages,
 // set properties, take/release DRM master, reboot, or flash anything.
 

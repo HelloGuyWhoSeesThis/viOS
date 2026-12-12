@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 HelloGuyWhoSeesThis
 //! Minimal DRM/KMS display test for MediaTek MMSYS on vivo V50 Lite 5G
 //! Tests: open card0, find DSI connector, mode-set, dumb buffer, page-flip, draw gradient.
 
