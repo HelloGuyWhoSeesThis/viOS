@@ -485,7 +485,8 @@ From `HANDOFF.md`, `CLAUDE.md`, `AGENTS.md`:
 - **Model:** `V2440`
 - **SoC:** `MediaTek Dimensity 6300 (MT6835)` / repo says `MT6835T`
 - **GPU:** `Mali-G57 MC2`, `Mali Valhall (JM)`, `Panfrost`, `Mali-G57`; no `accel` GPU record; no GPU issues listed on V2440 at snapshot.
-- **Repo:** `HelloGuyWhoSeesThis/viOS`, branch ``, URL `https://github.com/HelloGuyWhoSeesThis/viOS`, `kind=fork`, `mode=native`, `verified=fork-claim`, `supports claimed`. 
+- **Repo:** `HelloGuyWhoSeesThis/viOS`, branch ``, URL `https://github.com/HelloGuyWhoSeesThis/viOS`, `kind=fork`, `mode=native`, `verified=fork-claim`, `supports claimed`. The account and repo were renamed from `hamzaphone34861-ship-it` on 2026-12-12 for privacy; the tracker now tracks this as **fork 797**, and the pre-rename entry **fork 778** still carries the old repo string (repo field immutable for maintainers, fork delete is admin-only) — see `docs/tracker-rename-2026-12-12.md`. 
+- **Tracker account:** user id 53, `github_login` `HelloGuyWhoSeesThis` (updated by the site's GitHub sign-in on 2026-12-12); display name still shows `hamzaphone34861-ship-it` until an admin changes it. 
 - **Tracker base:** `LittleStar-OuO/UniXNU-tb365fc`, relation `fork-of`. **Not Open Mapple.** 
 - **`best_result`:** currently `Step1 Android Mali-G57 render/readback; Step2 read-only DRM diag built; V2440 run blocked EACCES; no iOS.` 
 - **Page:** `https://hackios.appaiproxy.com/device/vivo-v50-lite-5g`. 
@@ -495,6 +496,7 @@ From `HANDOFF.md`, `CLAUDE.md`, `AGENTS.md`:
 - **`gles`:** `in-progress`. Detail Step1 + Step2; verified Android host Mali-G57 render/readback; Step2 `EACCES`; no DRM read; no iOS. Source currently Step2 Gist `568984a…`; Step1 Gist `a4281e12…`; history has earlier sources. **Do not mark `works` unless iOS-side OpenGL ES acceleration actually verified.** 
 - **`gpu`:** `in-progress`, still detail `Hosted XNU + GLES 3.1 via Panfrost on Mali-G57 MC2`, source repo; **not** `works`. Android vendor GLES doesn’t satisfy GPU compositing. 
 - **`touch`:** `in-progress`, `vivo_ts`, fingerprint/touch DT details, event `event4`, source `52988b1`; no XNU mapping. 
+- All three sources now use the renamed `HelloGuyWhoSeesThis` paths (gles Gist, repo URL, commit URL); `gpu`/`touch` still 404 publicly because the repo is private. 
 - Other V2440 areas not set; `unknown` vs `in-progress` check tracker; don’t infer `works`. 
 - No `metal`, `video-encode`, `audio`, `wifi`, `storage`, `modem`, `camera`, `boot`, etc. `works`. 
 - No GPU `accel` record `gpu-set`; no fps; no GPU issues added. 
