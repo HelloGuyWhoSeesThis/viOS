@@ -1,0 +1,94 @@
+name: Build xnuhost gate (V2440)
+
+# M1 of docs/plan-ios-boot-v2440.md: cross-compile upstream OneiOS's xnuhost plus its
+# synthetic test kernel for aarch64-linux-android, so the hosted-machinery gate can be run
+# on the phone with no Apple content and no image set.
+#
+#   xnuhost                        the host process (static, aarch64)
+#   testimage/kernel.kc, os.img    the test kernel, wrapped by xnuloader's mkkernel
+#   check-arm64.sh                 upstream's five-boot check, runnable on Android
+#
+# Nothing here is Apple's and nothing is flashed: the artifacts go to /data/local/tmp.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-xnuhost-v2440.yml'
+      - 'tools/xnuhost-gate.sh'
+      - 'tools/xnuhost-gate.ps1'
+
+env:
+  ONEIOS_REPO: https://github.com/akshaynexus/OneiOS
+  # Pinned upstream commit the gate is built from (main, 2026-12-12).
+  ONEIOS_SHA: 645671bc711ed061e9f630382d37f36188a7d4e5
+  NDK_VERSION: 28.2.13676358
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          # aarch64-linux-android: xnuhost + mkkernel; aarch64-unknown-none: the test kernel.
+          targets: aarch64-linux-android,aarch64-unknown-none
+
+      - name: Check out OneiOS at the pinned commit
+        run: |
+          git init oneios
+          cd oneios
+          git remote add origin "$ONEIOS_REPO"
+          git fetch --depth 1 origin "$ONEIOS_SHA"
+          git checkout --detach FETCH_HEAD
+          echo "oneios commit: $(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD)" = "$ONEIOS_SHA"
+
+      - name: Use a known NDK
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-}"
+          if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
+            echo "no preinstalled NDK, installing $NDK_VERSION"
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+            NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
+          fi
+          test -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang"
+          echo "NDK=$NDK" >> "$GITHUB_ENV"
+          echo "ndk: $NDK"
+
+      - name: Build the static xnuhost
+        working-directory: oneios/runtime
+        run: |
+          export CC_aarch64-linux-android="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang"
+          export AR_aarch64-linux-android="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+          export CARGO_TARGET_DIR=target/machine-static
+          cargo build --release --target aarch64-linux-android -p xnuhost \
+            --config 'target.aarch64-linux-android.rustflags=["-C","target-feature=+crt-static"]'
+
+      - name: Build the test kernel and its image
+        run: |
+          mkdir -p out/testimage
+          sh oneios/runtime/xnuhost/testkernel/build.sh out/testkernel.elf
+          cd oneios/runtime
+          cargo run --quiet -p xnuloader --bin mkkernel -- \
+            ../../out/testkernel.elf ../../out/testimage/kernel.kc ../../out/testimage/os.img
+          ls -l ../../out/testimage
+
+      - name: Collect the artifacts
+        run: |
+          set -e
+          cp oneios/runtime/target/machine-static/aarch64-linux-android/release/xnuhost out/
+          cp oneios/runtime/xnuhost/testkernel/check-arm64.sh out/
+          cp tools/xnuhost-gate.sh out/
+          chmod +x out/xnuhost out/check-arm64.sh out/xnuhost-gate.sh
+          file out/xnuhost
+          sha256sum out/xnuhost out/testkernel.elf out/testimage/kernel.kc out/testimage/os.img | tee out/SHA256SUMS
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: xnuhost-gate-aarch64
+          path: out/
+          retention-days: 30
