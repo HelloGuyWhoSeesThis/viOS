@@ -48,11 +48,12 @@ jobs:
 
       - name: Use a known NDK
         run: |
-          NDK="${ANDROID_NDK_LATEST_HOME:-}"
-          if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
-            echo "no preinstalled NDK, installing $NDK_VERSION"
+          # Upstream's default NDK (runtime/ndk-cc falls back to it), so the gate is built
+          # with the toolchain the port was tested against rather than whatever the runner has.
+          NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
+          if [ ! -d "$NDK" ]; then
+            echo "installing NDK $NDK_VERSION"
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
-            NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
           fi
           test -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang"
           echo "NDK=$NDK" >> "$GITHUB_ENV"
@@ -61,8 +62,8 @@ jobs:
       - name: Build the static xnuhost
         working-directory: oneios/runtime
         run: |
-          export CC_aarch64-linux-android="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang"
-          export AR_aarch64-linux-android="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+          export CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang"
+          export AR="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
           export CARGO_TARGET_DIR=target/machine-static
           cargo build --release --target aarch64-linux-android -p xnuhost \
             --config 'target.aarch64-linux-android.rustflags=["-C","target-feature=+crt-static"]'
