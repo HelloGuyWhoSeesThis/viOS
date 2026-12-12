@@ -1,0 +1,136 @@
+# Getting iOS to boot on the vivo V50 Lite 5G — milestone plan
+
+Target: **V2440 / MT6835 (Dimensity 6300) / Mali-G57 MC2**, Android 16, locked bootloader,
+temporary root only. Approach: OneiOS hosted XNU (`xnuhost`), `session-mode=hosted`,
+`gpu=2d` first.
+
+Status of this document: **plan only.** Nothing below is done yet. Each milestone names the
+log line or artifact that would prove it; until that exists, the tracker stays as it is.
+
+## What upstream OneiOS actually supports (read 2026-12-12)
+
+From `runtime/bridges/hw/host_device.rs` and `docs/`:
+
+- Host rows: Samsung mostly (S24 Ultra, S25, S26, S23, Flip6, A35, A55, A56, S22) and
+  **one** non-Samsung row, the Xiaomi Mi A3 (`laurel_sprout`, SM6125, Adreno 610, 4.14
+  LineageOS, HIDL vendor). There is **no MediaTek row and no Mali row**.
+- 3D host paths that exist: Adreno via `drm2kgsl` on `/dev/kgsl-3d0`, and Xclipse via
+  `amdgpu` on `/dev/dri/renderD128`. Mali kbase (`/dev/mali0`) has **no** host 3D path.
+  So the first boot must be `gpu=2d` (CPU composited), exactly like the A55/A56 first
+  ports.
+- Non-Samsung hardware goes through `hw-backend=treble` + `hw-backend-fallback=1`
+  (`docs/treble.md`), which is documented for MediaTek but has only ever run on the Mi A3.
+- Hosted kernel needs: userfaultfd, memfd, a `binder` device, evdev, DRM nodes, a
+  framebuffer path to SurfaceFlinger, and 39-bit user VA (hosted XNU lives at
+  `0x2000000000`). Kernel 6.1 Android has been proven (Flip6: `6.1.162-android14-11`).
+
+Conclusion: this is a **new port**, not a configuration change. The Mi A3 row is the
+template; the Mali GPU is the part with genuinely no prior art in OneiOS.
+
+## M0 — Read-only hardware inventory (blocked: needs root)
+
+`/dev/dri/card0` is `system system`, and `unprivileged_userfaultfd` is 0 on Android, so both
+the DRM probe and `xnuhost` need root. Activate DFRoot/KazeSU once, grant root to Shell.
+
+Collected with `oneios-tool phone hw` plus a few direct reads (all read-only):
+
+| Fact | Why it decides something |
+|---|---|
+| `uname -r`, `CONFIG_*` if `/proc/config.gz` exists | supported kernel baseline |
+| `getconf PAGE_SIZE` | 4 KiB expected; 16 KiB would change buffer maths |
+| user VA bits (`/proc/self/maps` top address) | hosted XNU needs room at `0x2000000000` (39-bit) |
+| `/proc/sys/vm/unprivileged_userfaultfd` | how `xnuhost` may register guest memory |
+| `/dev/dri/*` (`card0`, `renderD128`?), `/dev/mali0` | display vs GPU nodes actually present |
+| `/dev/dma_heap/*` or ION nodes | buffer sharing for the display path |
+| `/dev/udmabuf` | present = 3D buffers can alias guest RAM; absent = 2D first (Mi A3 case) |
+| `drm.txt` (panel modes, `card0-DSI-1`) | `panel-fallback=WxH@Hz` and `width/height/scale/hz` |
+| evdev nodes + axes | touch bridge device choice |
+| `/vendor/etc/vintf/manifest*.xml` | AIDL vs HIDL for audio, wifi, thermal, brightness |
+| backlight path and max | `ONEIOS_BRIGHT_MAX` |
+| `ro.soc.model`, `ro.board.platform`, `ro.product.device` | the host-row match keys |
+
+Proof: an inventory file in `docs/`, secrets removed.
+
+## M1 — Prove the hosted machinery on this kernel (no Apple content needed)
+
+`runtime/xnuhost/check-arm64.sh` already builds a **static aarch64-linux-android**
+`xnuhost` and a synthetic test kernel whose boot prints `TESTKERNEL: all passed`. That is
+the whole vCPU/trap/PSCI/timer path, with no image set and no Apple file.
+
+Plan:
+
+1. CI job (like `build-diag-readonly`) that cross-compiles `xnuhost` static + `testkernel`
+   image from a pinned OneiOS commit.
+2. Push to `/data/local/tmp` only, run as root, keep the log.
+3. Gate: `TESTKERNEL: all passed`, `perf:` lines, no `kernel_panic`.
+
+If this fails, the port stops here cheaply instead of after building an IPSW image set.
+If it passes, "hosted XNU runs on MT6835's Android kernel" becomes a fact, which is the
+first real milestone of the whole project.
+
+## M2 — Fork OneiOS and add the host row
+
+- Fork `akshaynexus/OneiOS` → `HelloGuyWhoSeesThis/OneiOS` (GPL-compatible: MIT upstream,
+  keep notices).
+- Add `HostDevice` row `vivo-v50-lite-5g` (`models: ["V2440"]`, `devices: ["V2440"]`,
+  soc `MT6835`, platform from `ro.board.platform`) and its CLI mirror
+  (`tools/oneios-tool/crates/oneios-phone/src/host.rs`), plus positive/negative tests.
+- `profiles/host-vivo-v50-lite-5g-mt6835.toml` and `docs/vivo-v50-lite-5g.md` in M0/M1
+  format: facts `[F]`, inferences `[I]`, unknowns `[U]`.
+- Initial config: `gpu=2d`, `hw-backend=treble`, `hw-backend-fallback=1`,
+  `panel-fallback=` from `drm.txt`, `takeover: false`, RAM terms from `MemTotal`.
+- Regenerate `devices.json` with the tool, not by hand.
+
+Gate: `oneios-tool phone status` on the phone selects our row, and the tests pass.
+
+## M3 — Bridge survey on MediaTek (read-only)
+
+Run the existing host-side bridge tools as root and record what MediaTek actually exposes:
+`brightctl`, `batteryctl`, `thermalctl`, `sensorctl`, `wifictl`, `bridgectl`, plus the
+touch evdev probe. Each either works, needs a path/AIDL variant, or is unknown.
+
+Gate: a table of per-bridge result + the log lines behind it. This is where a MediaTek port
+usually differs most from Samsung (HIDL vs AIDL, backlight path, wpa_supplicant flavour).
+
+## M4 — Image set and kernel collection (the long pole)
+
+`oneios-tool build all --profile 24B156` needs a Linux x86_64 machine with ~60 GB free, an
+IPSW download, and Apple's AEA decryption as OneiOS does it. On this PC that means WSL2
+Ubuntu (or a Linux box); the image set is **never published** and stays in `out/`.
+
+Gate: `oneios-tool phone image-check` passes on the staged set.
+
+## M5 — First hosted boot, 2D
+
+Staged runtime + image in `/data/local/tmp`/the app's stage dir, `session-mode=hosted`,
+`gpu=2d`. Watch `phone log --follow --markers`.
+
+Gate, in this order: boot markers → first frame → visible Home Screen → touch → clean
+return to Android. Anything short of that is not "iOS boots".
+
+## M6 — Then, and only then, the rest
+
+1. Input correctness, brightness, battery/thermal, audio, Wi-Fi (no NAT).
+2. GPU. This is the real research item: the vendor Mali driver is GLES/Vulkan, nothing is
+   KGSL. Candidate order — (a) GLES host renderer that reads back into the guest frame,
+   (b) `virglrenderer` on the vendor GLES driver with a guest Mesa `virgl`, (c) Metal via
+   `metal2vulkan` on the vendor Vulkan driver, if the phone exposes one. Panfrost is not a
+   shortcut: it has no in-tree MT6835 support and cannot be bound to a running kbase
+   without unloading the vendor driver.
+3. Takeover / standalone Treble last, if ever. Not needed for a first boot.
+
+## What could stop this
+
+| Risk | Effect | Mitigation |
+|---|---|---|
+| `xnuhost` needs a kernel detail MT6835 lacks | M1 fails | found cheaply, before any image work |
+| No `udmabuf`/dma-heap suitable for frame handoff | 2D path needs a different buffer share | Mi A3 shipped 2D without udmabuf; check dma-heap names in M0 |
+| Vendor HALs are HIDL-only or MTK-custom | bridges need new code | `treble.md` already has HIDL support; per-bridge work |
+| SELinux blocks the daemon's devices | root daemon needs a domain/permissive workaround | temporary only, nothing persistent |
+| Image build needs more disk/time than available | M4 stalls | WSL2 with a large disk, or a Linux box |
+| Mali 3D has no viable route | iOS runs 2D only (slow UI) | acceptable interim; A55/A56 did the same |
+
+## Immediate next action
+
+M0. It needs root active for one read-only pass. Nothing is written to the phone, nothing
+survives a reboot.
