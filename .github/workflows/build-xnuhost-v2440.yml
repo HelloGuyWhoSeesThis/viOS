@@ -21,7 +21,7 @@ on:
 env:
   ONEIOS_REPO: https://github.com/akshaynexus/OneiOS
   # Pinned upstream commit the gate is built from (main, 2026-12-12).
-  ONEIOS_SHA: 645671bc711ed061e9f630382d37f36188a7d4e5
+  ONEIOS_SHA: df2d03714578b7a42149b1e9581177678120e6e7
   NDK_VERSION: 28.2.13676358
 
 jobs:
@@ -69,19 +69,24 @@ jobs:
             --config 'target.aarch64-linux-android.rustflags=["-C","target-feature=+crt-static"]'
 
       - name: Build the test kernel and its image
+        working-directory: oneios/runtime
         run: |
           mkdir -p out/testimage
-          sh oneios/runtime/xnuhost/testkernel/build.sh out/testkernel.elf
-          cd oneios/runtime
+          # build.sh resolves OUT relative to its own directory (xnuhost/testkernel/), not the
+          # caller.  With working-directory=oneios/runtime the ELF lands at ./out/testkernel.elf.
+          sh xnuhost/testkernel/build.sh out/testkernel.elf
           cargo run --quiet -p xnuloader --bin mkkernel -- \
-            ../../out/testkernel.elf ../../out/testimage/kernel.kc ../../out/testimage/os.img
-          ls -l ../../out/testimage
+            out/testkernel.elf out/testimage/kernel.kc out/testimage/os.img
+          ls -l out/testimage
 
       - name: Collect the artifacts
         run: |
           set -e
           cp oneios/runtime/target/machine-static/aarch64-linux-android/release/xnuhost out/
           cp oneios/runtime/xnuhost/testkernel/check-arm64.sh out/
+          cp oneios/runtime/out/testkernel.elf out/
+          cp oneios/runtime/out/testimage/kernel.kc out/
+          cp oneios/runtime/out/testimage/os.img out/
           cp tools/xnuhost-gate.sh out/
           chmod +x out/xnuhost out/check-arm64.sh out/xnuhost-gate.sh
           file out/xnuhost
