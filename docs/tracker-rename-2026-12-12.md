@@ -18,6 +18,7 @@ This document records the tracker rename, what a maintainer can change, and what
 | Device maintainer | shows **@HelloGuyWhoSeesThis** | device page text after the GitHub link |
 | Area sources | `gles` → gist under `HelloGuyWhoSeesThis`; `gpu` → new repo URL; `touch` → new commit URL (state and detail unchanged) | `status-get --device vivo-v50-lite-5g` |
 | Old entry explained | fork 778 `notes` = "Pre-rename entry … tracked as fork 797 … needs an admin delete" | `PATCH /api/forks/778` |
+| Old entry detached from the phone | `DELETE /api/forks/778/devices?device=vivo-v50-lite-5g` (maintainer may remove a claimed row); the device page now reads **Repos 1** and lists only `HelloGuyWhoSeesThis/viOS` | device page text after the call |
 
 Local collateral: the tracker token was backed up before any auth change
 (`%USERPROFILE%\.config\iosonand\tokens.json.bak-20261212-153442`), and the
@@ -38,9 +39,16 @@ agent preferences were saved as `updates: ask`, `posts: ask`.
 4. **Historical rows.** The device page line *"Added with the claim of
    hamzaphone34861-ship-it/viOS."* and claim #50 keep the old repo string.
 
-Because of (1) and (2) the device page currently lists **two repo cards**: the old
-`hamzaphone34861-ship-it/viOS` (fork 778) and the new `HelloGuyWhoSeesThis/viOS`
-(fork 797).
+Because of (1) and (2) the device page listed **two repo cards** before the cleanup step:
+the old `hamzaphone34861-ship-it/viOS` (fork 778) and the new `HelloGuyWhoSeesThis/viOS`
+(fork 797). Removing fork 778's claimed device row detached the old card, so the phone page
+now lists one repo. Fork 778 still exists as an orphan repo row with the old name.
+
+Still visible with the old name (all inside the founding claim #50, no maintainer edit):
+
+- the device line *"Added with the claim of hamzaphone34861-ship-it/viOS."*
+- the Claims list entry *"maintainer of hamzaphone34861-ship-it/viOS (repo claim #50)"*
+- the account display name `hamzaphone34861-ship-it` on `/profile` and `/u/HelloGuyWhoSeesThis`
 
 ## Open items for a tracker admin
 
@@ -52,13 +60,17 @@ Ready-to-send request:
 
 ```text
 Hi, I renamed my GitHub account and repo to HelloGuyWhoSeesThis/viOS.
-On the tracker, device vivo-v50-lite-5g now has two repo entries:
-  - fork 778  repo "hamzaphone34861-ship-it/viOS"  (pre-rename, duplicate)
-  - fork 797  repo "HelloGuyWhoSeesThis/viOS"      (current, owner-approved)
-A maintainer cannot rename a fork's repo field (PATCH ignores it, the Edit dialog has no
-repo field) and DELETE /api/forks/778 answers 403 admin required.
-Please delete fork 778 and, if possible, set my account display name to HelloGuyWhoSeesThis
-(login is already correct).
+On the tracker, device vivo-v50-lite-5g now tracks the repo as fork 797
+(HelloGuyWhoSeesThis/viOS). The pre-rename entry fork 778 still exists as an orphan repo
+row named "hamzaphone34861-ship-it/viOS": a maintainer cannot rename a fork's repo field
+(PATCH ignores it, the Edit dialog has no repo field) and DELETE /api/forks/778 answers
+403 admin required. I already removed its device support row, so the phone page lists one
+repo.
+
+Please delete fork 778 and set my account display name to HelloGuyWhoSeesThis (the login is
+already correct). The lines "Added with the claim of hamzaphone34861-ship-it/viOS." and
+"maintainer of hamzaphone34861-ship-it/viOS (repo claim #50)" come from claim #50, which I
+cannot edit.
 ```
 
 ## Caveat on the area sources
