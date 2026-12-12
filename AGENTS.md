@@ -1,5 +1,14 @@
 ﻿# AGENTS.md — ViOS (vivo V50 Lite 5G / Dimensity 6300)
 
+## Safety Rule (highest priority — user rule, 2026-12-12)
+**If anything has a chance of bricking the phone or losing data, do not do it.**
+- "Chance" is enough to stop, not just "likely." Ask the user and wait for an explicit yes when any risk exists.
+- Assume non-zero risk unless a read-only, unprivileged, reversible test proves otherwise.
+- Never modeset/write DRM/KMS state, never write MTK partitions or `nvram`/`nvdata`/`nvcfg`/`protect1`/`protect2`/`persist`, never reflash, never unlock, never `adb remount`, never repartition, never format/wipe `/data`.
+- Never overwrite or delete a working component (`diag`, vendor blobs, boot assets) in place; test a copy in memory / `/data/local/tmp` only.
+- `/data` is user data: no destructive writes, no unbounded allocations that could trigger LMKD/panic or fill storage.
+- Prefer plans that survive a full phone restart with Android fully intact.
+
 ## iOSOnAnd Tracker
 This port is tracked at: https://hackios.appaiproxy.com/device/vivo-v50-lite-5g
 Follow the iosonand-tracker skill (.claude/skills/iosonand-tracker/SKILL.md; latest at https://hackios.appaiproxy.com/SKILL.md).
