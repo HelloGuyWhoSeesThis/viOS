@@ -21,7 +21,7 @@ on:
 env:
   ONEIOS_REPO: https://github.com/HelloGuyWhoSeesThis/OneiOS
   # Pinned upstream commit the gate is built from (main, 2026-12-12).
-  ONEIOS_SHA: df2d03714578b7a42149b1e9581177678120e6e7
+  ONEIOS_SHA: bcb5d048d39aa0a3a54873e84b1aea381f2eace9
   NDK_VERSION: 28.2.13676358
 
 jobs:
