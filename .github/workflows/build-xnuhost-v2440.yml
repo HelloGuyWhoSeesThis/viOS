@@ -71,13 +71,13 @@ jobs:
       - name: Build the test kernel and its image
         working-directory: oneios/runtime
         run: |
+          set -ex
           mkdir -p out/testimage
-          # build.sh resolves OUT relative to its own directory (xnuhost/testkernel/), not the
-          # caller.  With working-directory=oneios/runtime the ELF lands at ./out/testkernel.elf.
-          sh xnuhost/testkernel/build.sh out/testkernel.elf
-        working-directory: oneios/runtime
+          # build.sh writes OUT relative to the caller's directory.
+          sh xnuhost/testkernel/build.sh "$PWD/out/testkernel.elf"
+          ls -l out/testkernel.elf
           cargo run --quiet -p xnuloader --bin mkkernel -- \
-            out/testkernel.elf out/testimage/kernel.kc out/testimage/os.img
+            "$PWD/out/testkernel.elf" out/testimage/kernel.kc out/testimage/os.img
           ls -l out/testimage
 
       - name: Collect the artifacts
