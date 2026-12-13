@@ -83,6 +83,61 @@ Not yet done: steps 2–3 (push to `/data/local/tmp`, run as root, capture
 `TESTKERNEL: all passed`). That needs the phone connected and root granted, so the gate
 is still **unproven on hardware**.
 
+### Hardware run, 2026-12-13 (unprivileged: `su` not available)
+
+Artifacts pushed to `/data/local/tmp/xh-gate/` (nothing flashed, nothing outside that
+directory). Device: `V2440`, Android 16, kernel
+`5.15.197-android13-8-00025-g1d041f251b70-ab15471564`. `xnuhost`'s own line:
+`host: page 4096, user VA 39 bits, counter 13000000 Hz, PAC no`.
+
+**The M2 host row matches on the phone** — this is the first hardware evidence for M2:
+
+```
+host: vivo-v50-lite-5g (vivo V50 Lite 5G (V2440, MT6835)), matched by ro.product.model=V2440;
+read: ro.product.model=V2440 ro.product.device=V2440 ro.board.platform=mt6835
+ro.soc.model=MT6835 ro.soc.manufacturer=Mediatek; defaults: gpu=2d, session-mode=hosted, ...
+```
+
+`tools/xnuhost-gate-phone.sh` (this repo) runs the five upstream boots. Result: **4 of 5
+pass, 1 fails.**
+
+| boot | what | result |
+| --- | --- | --- |
+| 1 | 3 vCPUs, 256 MiB, `ram-giveback=1` | **PASS** — `guest TESTKERNEL: all passed` |
+| 2a | `ram=auto` on a faked 4 GiB host, phone row's 2048 MiB headroom | **PASS** — refuses 1 GiB, as it should (see below) |
+| 2b | same with the bare-host 1792 MiB headroom | **PASS** — `the guest gets 1024 MiB`, `TESTKERNEL: all passed` |
+| 3 | nine guest restarts in place | **PASS** — exit 3, nine `TESTKERNEL: restart` |
+| 4 | SIGUSR1 into a running `xnuhost` | **PASS** — last-words line, status 138 |
+| 5 | the trim (`task-trim-idle=1`) | **FAIL** — see below |
+
+Boot 2a is upstream's `check-arm64.sh` expectation, not a defect: on a phone `xnuhost`
+takes the host row's `ram-session-reserve=2048M` (as every upstream phone row does), so
+on a faked 4 GiB host `(3584 − 2048 − 256 − 256) = 1024 MiB` of fit, less 7 % hold =
+957 MiB, is under the 1 GiB floor and `ram=auto` refuses. Upstream's script expects
+1024 MiB because a bare Linux host has no host row and keeps the 1792 MiB default — which
+is exactly what 2b shows.
+
+**Boot 5 (the trim) fails, and it is a real finding.** The trim thread exists
+(`xnuhost-trim`), `task-trim=1` and `task-trim-idle=1` are in effect, `VmPTE` is readable
+for the process's threads (788 KiB), and the guest is idle for 4 s — but no order is made
+and the guest reports:
+
+```
+guest FAIL trim: after 4 s idle the task's mappings are gone: its run faults at its pc
+guest FAIL trim: the code page filled again, the load faults at the data page
+guest TESTKERNEL: FAILED
+```
+
+No `tasks: trim: the first` line is printed at all, so `trim_one` never completed. The
+two candidates still to separate: the task process's `VmPTE` reading as 0 or under
+`TRIM_MIN_PTE_BYTES` (64 KiB), which is the silent skip at `task.rs`, or `running` staying
+non-zero for the task in bench mode. Both need a build with one log line, or root (to rule
+out `/proc` access), so this stays **open**.
+
+What this does not block: the hosted machinery itself (vCPU entry, traps, host-call ABI,
+timer/PSCI, restart-in-place, last words, `ram=auto`) is proven on MT6835. The trim is a
+reclaim optimisation for hosted sessions, not a precondition for booting a kernel.
+
 ## M2 — Fork OneiOS and add the host row
 
 - Fork `akshaynexus/OneiOS` → `HelloGuyWhoSeesThis/OneiOS` (GPL-compatible: MIT upstream,
