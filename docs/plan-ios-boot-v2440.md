@@ -70,8 +70,10 @@ first real milestone of the whole project.
 
 Status (2026-12-13): **CI half done.** Workflow
 `.github/workflows/build-xnuhost-v2440.yml` passes on
-`HelloGuyWhoSeesThis/viOS` run `49140733759` (OneiOS `bcb5d04`). Artifact
-`xnuhost-gate-aarch64` contains, per that run's log:
+`HelloGuyWhoSeesThis/viOS` run `49140733759` (OneiOS `bcb5d04`). The OneiOS fork was made
+**private** on the same day, so the workflow now reads it with the repository secret
+`ONEIOS_TOKEN` (Contents: read on that one repo) — without it the job stops with that
+message. Artifact `xnuhost-gate-aarch64` contains, per that run's log:
 
 - `out/xnuhost` — `ELF 64-bit LSB executable, ARM aarch64, statically linked, for
   Android 30, built by NDK r28c`
