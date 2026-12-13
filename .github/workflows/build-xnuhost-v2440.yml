@@ -92,7 +92,9 @@ jobs:
           cp tools/xnuhost-gate.sh out/
           chmod +x out/xnuhost out/check-arm64.sh out/xnuhost-gate.sh
           file out/xnuhost
-          sha256sum out/xnuhost out/testkernel.elf out/testimage/kernel.kc out/testimage/os.img | tee out/SHA256SUMS
+          ls -l out
+          set -o pipefail
+          sha256sum out/xnuhost out/testkernel.elf out/kernel.kc out/os.img | tee out/SHA256SUMS
 
       - name: Upload
         uses: actions/upload-artifact@v4
