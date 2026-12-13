@@ -37,11 +37,22 @@ jobs:
           targets: aarch64-linux-android,aarch64-unknown-none
 
       - name: Check out OneiOS at the pinned commit
+        env:
+          # The OneiOS fork is private: a token that can read it (Contents: read is enough).
+          #   gh secret set ONEIOS_TOKEN --repo HelloGuyWhoSeesThis/viOS
+          ONEIOS_TOKEN: ${{ secrets.ONEIOS_TOKEN }}
         run: |
+          set -e
+          if [ -z "${ONEIOS_TOKEN:-}" ]; then
+            echo "::error::Add the repository secret ONEIOS_TOKEN (read access to $ONEIOS_REPO, which is private)."
+            exit 1
+          fi
+          # The token goes in an Authorization header, never in the remote's URL (so it cannot reach a log).
+          auth=$(printf 'x-access-token:%s' "$ONEIOS_TOKEN" | base64 -w0)
           git init oneios
           cd oneios
           git remote add origin "$ONEIOS_REPO"
-          git fetch --depth 1 origin "$ONEIOS_SHA"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --depth 1 origin "$ONEIOS_SHA"
           git checkout --detach FETCH_HEAD
           echo "oneios commit: $(git rev-parse HEAD)"
           test "$(git rev-parse HEAD)" = "$ONEIOS_SHA"
