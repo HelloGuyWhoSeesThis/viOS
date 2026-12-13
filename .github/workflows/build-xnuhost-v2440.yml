@@ -83,6 +83,7 @@ jobs:
       - name: Collect the artifacts
         run: |
           set -e
+          mkdir -p out
           cp oneios/runtime/target/machine-static/aarch64-linux-android/release/xnuhost out/
           cp oneios/runtime/xnuhost/testkernel/check-arm64.sh out/
           cp oneios/runtime/out/testkernel.elf out/
