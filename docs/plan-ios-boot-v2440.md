@@ -117,26 +117,30 @@ on a faked 4 GiB host `(3584 − 2048 − 256 − 256) = 1024 MiB` of fit, less 
 1024 MiB because a bare Linux host has no host row and keeps the 1792 MiB default — which
 is exactly what 2b shows.
 
-**Boot 5 (the trim) fails, and it is a real finding.** The trim thread exists
-(`xnuhost-trim`), `task-trim=1` and `task-trim-idle=1` are in effect, `VmPTE` is readable
-for the process's threads (788 KiB), and the guest is idle for 4 s — but no order is made
-and the guest reports:
+**Boot 5 (the trim) fails, and it is upstream's heuristic, not MT6835.** A temporary debug
+line (fork commit `fd41049`, reverted as `4e84f12`) in the trim loop printed, once a second:
 
 ```
-guest FAIL trim: after 4 s idle the task's mappings are gone: its run faults at its pc
-guest FAIL trim: the code page filled again, the load faults at the data page
-guest TESTKERNEL: FAILED
+tasks: trim: debug: pid 23776 running 0 trimmed 0 released 24865700 ticks ago (1 s),
+  idle 13000000 ticks (1 s), cooldown 1 s, VmPTE 28 KiB, due 1
+tasks: trim: debug: pid 23776 running 0 trimmed 1 released 37883409 ticks ago (2 s), ...
+  VmPTE 28 KiB, due 0
 ```
 
-No `tasks: trim: the first` line is printed at all, so `trim_one` never completed. The
-two candidates still to separate: the task process's `VmPTE` reading as 0 or under
-`TRIM_MIN_PTE_BYTES` (64 KiB), which is the silent skip at `task.rs`, or `running` staying
-non-zero for the task in bench mode. Both need a build with one log line, or root (to rule
-out `/proc` access), so this stays **open**.
+So the trim *does* become due at 1 s idle on this device, and `trim_one` *is* called. It
+then reads the task's `VmPTE` as **28 KiB**, which is under upstream's
+`TRIM_MIN_PTE_BYTES = 64 KiB` ("an already-empty or stub-only task … skipping tasks at or
+below 64 KiB avoids needless `mmap_lock` contention"), so `task.rs` sets `trimmed = 1` and
+returns **without an order**. Hence no `tasks: trim: the first` line and the guest's
+`FAIL trim: … its run faults at its pc`: the mapping it expects to be gone was never
+dropped, on purpose.
 
-What this does not block: the hosted machinery itself (vCPU entry, traps, host-call ABI,
-timer/PSCI, restart-in-place, last words, `ram=auto`) is proven on MT6835. The trim is a
-reclaim optimisation for hosted sessions, not a precondition for booting a kernel.
+This is a test-versus-heuristic mismatch: the test kernel's task maps two pages, whose page
+tables are far below the floor the heuristic uses to decide a task is not worth an order.
+It is not specific to MT6835 (the number is page-count arithmetic on 4 KiB pages), and it
+does not touch the hosted machinery. What remains unproven on hardware is only the trim of
+a task *large enough* to be worth one — that needs the fork to log the real-order path or a
+guest whose task maps more.
 
 ## M2 — Fork OneiOS and add the host row
 
