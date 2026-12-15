@@ -137,3 +137,12 @@
 ## 10. Important Restrictions Reminder
 - **LOCKED BOOTLOADER:** Do not unlock or attempt bootloader-level flashing.
 - **PERMISSIONS:** Ask for approval before making external downloads, deletions, or device modifications.
+
+---
+
+## 11. Side Repo — `HelloGuyWhoSeesThis/vbmeta-action-patcher` (2026-12-15)
+- Not part of viOS and not needed by the hosted-XNU plan; it only produces a vbmeta image with the AVB flags `0x03` (disable-verity + disable-verification) and does **not** re-sign it.
+- Failing run `49596566548` ("Patch VBMeta", attempt with `ARCHITECTURE=armaebi-v7a`): the input option was misspelled while the directory is `armeabi-v7a`, so `chmod` hit `No such file or directory`. Even with the right name, an ARM binary cannot execute on an `ubuntu-latest` x86_64 runner.
+- Fixed in commits `4294439`, `c58fdd0`, `63644ae`, `5e7c123`: option spelled `armeabi-v7a`, the workflow now maps `uname -m` to the matching directory (warns when the request differs), logs the patched flags with `od`, actions bumped to `checkout@v7` / `release-action@v1.21.0`, README updated.
+- Verified: run `49598554292` green on `main`; log shows `Successfully disabled verification` and `vbmeta header flags: 00 00 00 03`; released file differs from the input in exactly one byte (offset 123, `00` → `03`). Test releases were deleted.
+- **Safety finding:** the `vbmeta.img` uploaded in commit `12a7818` is not from the vivo. It is an AVB 1.0 image signed by Samsung (`SignVer202` trailer, `SM-A137F_MEA_MEA_MKEY0`, `SRPVD04A012`), i.e. a Galaxy A13 `vbmeta.img`. Flashing it on the V2440 would brick the phone; per `AGENTS.md` nothing was flashed.
