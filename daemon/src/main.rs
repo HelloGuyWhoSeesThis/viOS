@@ -63,13 +63,16 @@ fn run_stdio() -> i32 {
     let mut line = String::new();
 
     loop {
-        line.clear();
-        match input.read_line(&mut line) {
-            Ok(0) => {
+        match read_line_bounded(&mut input, &mut line) {
+            Ok(LineRead::Eof) => {
                 eprintln!("{NAME}: stdin closed, exiting");
                 return 0;
             }
-            Ok(_) => {}
+            Ok(LineRead::TooLong) => {
+                emit(&mut output, &Event::warn("request line too long, ignored"));
+                continue;
+            }
+            Ok(LineRead::Line) => {}
             Err(err) => {
                 eprintln!("{NAME}: stdin error: {err}");
                 return 1;
@@ -78,10 +81,6 @@ fn run_stdio() -> i32 {
 
         let trimmed = line.trim();
         if trimmed.is_empty() {
-            continue;
-        }
-        if trimmed.len() > MAX_LINE {
-            emit(&mut output, &Event::warn("request line too long, ignored"));
             continue;
         }
 
@@ -102,6 +101,67 @@ fn run_stdio() -> i32 {
         }
         if outcome.exit {
             return 0;
+        }
+    }
+}
+
+/// What one line read produced.
+enum LineRead {
+    /// A line that fit; `out` holds its bytes (including the newline).
+    Line,
+    /// No more input.
+    Eof,
+    /// The line was longer than [`MAX_LINE`]; it was consumed and dropped, never buffered.
+    TooLong,
+}
+
+/// Read one line into `out` without ever holding more than `MAX_LINE` bytes of it.
+///
+/// `BufRead::read_line` would grow the buffer to the whole line before any length check,
+/// so a single unterminated line could exhaust memory. Here an oversized line is drained
+/// straight from the reader and reported as [`LineRead::TooLong`].
+fn read_line_bounded(reader: &mut impl BufRead, out: &mut String) -> io::Result<LineRead> {
+    out.clear();
+    let mut too_long = false;
+    let mut saw_any = false;
+    loop {
+        let available = match reader.fill_buf() {
+            Ok(buf) => buf,
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            Err(err) => return Err(err),
+        };
+        if available.is_empty() {
+            // EOF mid-line: hand back what there was, unless it was already too long.
+            return Ok(match (saw_any, too_long) {
+                (false, _) => LineRead::Eof,
+                (true, true) => LineRead::TooLong,
+                (true, false) => LineRead::Line,
+            });
+        }
+
+        let (used, newline) = match available.iter().position(|&b| b == b'\n') {
+            Some(index) => (index + 1, true),
+            None => (available.len(), false),
+        };
+        saw_any = true;
+
+        if !too_long {
+            if out.len() + used > MAX_LINE {
+                too_long = true;
+                out.clear();
+                out.shrink_to(0);
+            } else {
+                let chunk = &available[..used];
+                match std::str::from_utf8(chunk) {
+                    Ok(text) => out.push_str(text),
+                    Err(_) => out.push_str(&String::from_utf8_lossy(chunk)),
+                }
+            }
+        }
+
+        reader.consume(used);
+        if newline {
+            return Ok(if too_long { LineRead::TooLong } else { LineRead::Line });
         }
     }
 }
@@ -188,5 +248,45 @@ fn self_test() -> i32 {
         0
     } else {
         1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn reads_short_lines_then_eof() {
+        let mut reader = Cursor::new(b"hello\nworld\n".to_vec());
+        let mut out = String::new();
+        assert!(matches!(read_line_bounded(&mut reader, &mut out), Ok(LineRead::Line)));
+        assert_eq!(out, "hello\n");
+        assert!(matches!(read_line_bounded(&mut reader, &mut out), Ok(LineRead::Line)));
+        assert_eq!(out, "world\n");
+        assert!(matches!(read_line_bounded(&mut reader, &mut out), Ok(LineRead::Eof)));
+    }
+
+    #[test]
+    fn oversized_line_is_drained_not_buffered() {
+        let mut data = vec![b'x'; MAX_LINE + 100];
+        data.push(b'\n');
+        data.extend_from_slice(b"{\"cmd\":\"hello\"}\n");
+        let mut reader = Cursor::new(data);
+        let mut out = String::new();
+        assert!(matches!(read_line_bounded(&mut reader, &mut out), Ok(LineRead::TooLong)));
+        assert!(out.is_empty());
+        // The reader is left at the start of the next line.
+        assert!(matches!(read_line_bounded(&mut reader, &mut out), Ok(LineRead::Line)));
+        assert_eq!(out.trim(), "{\"cmd\":\"hello\"}");
+    }
+
+    #[test]
+    fn final_line_without_newline() {
+        let mut reader = Cursor::new(b"{\"cmd\":\"status\"}".to_vec());
+        let mut out = String::new();
+        assert!(matches!(read_line_bounded(&mut reader, &mut out), Ok(LineRead::Line)));
+        assert_eq!(out, "{\"cmd\":\"status\"}");
+        assert!(matches!(read_line_bounded(&mut reader, &mut out), Ok(LineRead::Eof)));
     }
 }

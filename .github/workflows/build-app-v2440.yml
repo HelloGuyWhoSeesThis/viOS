@@ -72,7 +72,9 @@ jobs:
 
       - name: Ensure the SDK platform
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
+          set -e
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          test -d "$ANDROID_HOME/platforms/android-36"
 
       - name: Build the debug APK
         working-directory: app

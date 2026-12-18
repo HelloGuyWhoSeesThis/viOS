@@ -78,14 +78,17 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         val process = daemon
         if (process != null && process.isAlive) {
+            // Ask, then wait off the UI thread; the pipe closing would also end the daemon.
             sendCommand("shutdown")
-            try {
-                if (!process.waitFor(1, TimeUnit.SECONDS)) {
+            Thread({
+                try {
+                    if (!process.waitFor(1, TimeUnit.SECONDS)) {
+                        process.destroy()
+                    }
+                } catch (_: InterruptedException) {
                     process.destroy()
                 }
-            } catch (_: InterruptedException) {
-                process.destroy()
-            }
+            }, "viosd-destroy").apply { isDaemon = true }.start()
         }
         daemon = null
         daemonIn = null

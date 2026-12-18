@@ -39,20 +39,20 @@ Protocol (v1):
 | App -> daemon | Daemon -> app |
 |---|---|
 | `{"id":1,"cmd":"hello"}` | reply with `data`: name, version, protocol, pid, uid, root, arch, stub, state, ios_data_dir, ios_data_image |
-| `{"id":2,"cmd":"start"}` | `log` events (`starting`, `stub - no XNU ...`, iOS data read-only check, `state=running`) then reply `state=running` |
-| `{"id":3,"cmd":"stop"}` | `log` event, reply `state=idle` |
+| `{"id":2,"cmd":"start"}` | `log` events (`start requested`, `milestone A1: stub - no XNU, no image set, no device access`, iOS data read-only check, `state=running (stub)`) then reply `state=running` |
+| `{"id":3,"cmd":"stop"}` | `log` event (`stop requested (was running)`) then reply `state=idle` |
 | `{"id":4,"cmd":"status"}` | reply with the same `data` as `hello` |
 | `{"id":5,"cmd":"shutdown"}` | reply, then exit 0 |
 
 A reply is `{"id":..,"cmd":..,"ok":bool,"state":"idle"|"running","message":"..","data"?}`.
 An event is `{"event":"log","level":"info"|"warn","line":".."}`. Unknown commands get
-`ok:false` and do not exit. EOF on stdin exits 0. Request lines over 64 KiB are refused.
+`ok:false` and do not exit. EOF on stdin exits 0. Request lines over 64 KiB are drained and dropped without being buffered (so one unterminated line cannot exhaust memory).
 
 ## What it proves, and what it does not
 
 Proved by CI on every push to this path:
 
-- `cargo test` (7 protocol/state tests) and `viosd --self-test` pass on the host.
+- `cargo test` (10 tests: 7 protocol/state + 3 bounded line reader) and `viosd --self-test` pass on the host (also run locally on Windows with rustc 1.100.1: 10 passed, self-test PASS).
 - `viosd` cross-compiles for `aarch64-linux-android` (API 29 linker).
 - The debug APK builds and contains `lib/arm64-v8a/libviosd.so` (the workflow checks
   the APK listing).
