@@ -1,5 +1,18 @@
 # HANDOFF.md — viOS Project State
-*Last updated: 12/10/2026, 1:12:00 PM local time*
+*Last updated: 12/18/2026, 10:50 PM local time*
+
+---
+
+## 0. Safety Rule (highest priority — user rule, 2026-12-12)
+**If anything has a chance of bricking the phone or losing data, do not do it.**
+- "Chance" is enough to stop, not just "likely." Ask the user and wait for an explicit yes when any risk exists.
+- **Persistence test (user's wording): if an action leaves nothing behind after a reboot, it is allowed — but still ask first.** Anything that survives a reboot (partition/NVRAM writes, flashed images, installed system apps, lasting `/data` changes) is treated as a brick/data-loss risk and needs an explicit yes.
+- Assume non-zero risk unless a read-only, unprivileged, reversible test proves otherwise.
+- Never modeset/write DRM/KMS state, never write MTK partitions or `nvram`/`nvdata`/`nvcfg`/`protect1`/`protect2`/`persist`, never reflash, never unlock, never `adb remount`, never repartition, never format/wipe `/data`.
+- Never overwrite or delete a working component (`diag`, vendor blobs, boot assets) in place; test a copy in memory / `/data/local/tmp` only.
+- `/data` is user data: no destructive writes, no unbounded allocations that could trigger LMKD/panic or fill storage.
+- Prefer plans that survive a full phone restart with Android fully intact.
+- Full wording: `AGENTS.md` at repo root.
 
 ---
 
@@ -11,36 +24,45 @@
 - **RAM / Storage:** 8-12 GB / UFS 2.2
 - **Display:** 6.77" 1080×2392 120Hz OLED (panel: `pd2435,tm,nt37703a,vdo`)
 - **Android OS:** Android 16 (API 36), kernel 5.15.197, SELinux Enforcing, AVB green
-- **Root Setup:** DFRoot + KazeSU (KernelSU-based) — verified working (`uid=0 context=u:r:ksu:s0`)
+- **Root Setup:** DFRoot + KazeSU (KernelSU-based) — verified working (`uid=0 context=u:r:ksu:s0`); temporary, not persistent across reboot
 
 ---
 
 ## 2. Hard Requirements & Constraints
 - **LOCKED BOOTLOADER IS NON-NEGOTIABLE:**
   - Bootloader MUST remain locked (`ro.boot.flash.locked=1`).
-  - No custom recovery, no repartitioning, no flashing stock partitions.
+  - No custom recovery, no repartitioning, no flashing stock/custom partitions.
   - No native boot/fastboot approaches that require bootloader unlocking.
 - **PHONE-NATIVE LAUNCHING:**
   - Must be launchable via a dedicated Android App (Kotlin UI + Rust privileged daemon under KazeSU).
   - One-tap Start / Stop / Return to Android.
   - Persistent iOS data preserved across sessions.
 - **PERMISSIONS & APPROVALS:**
-  - Ask before external downloads, file deletions, reboots, or out-of-scope operations.
-  - Keep all files inside `E:\ViOS`.
+  - Ask before external downloads, file deletions, reboots, flashing, or out-of-scope operations.
+  - Always show file + caption before uploading any image/video to the tracker.
+  - Keep all project files inside `E:\ViOS` (repo: `https://github.com/HelloGuyWhoSeesThis/viOS`).
+  - Only claim what a log, capture or pushed document shows; unproven stays unknown.
 
 ---
 
-## 3. Current Architecture: Hosted XNU + GLES 3.1
+## 3. Current Architecture: Hosted XNU + host GLES
+
+The device has **no** `panfrost.ko` (stock `mali_kbase_mt6835` only). What is verified on the
+phone so far is the **Android host** vendor Mali GLES 3.2 render/readback and the app/daemon
+lifecycle stub. A GPU bridge to iOS/Metal is still open (vendor GLES bridge vs. Panfrost kmod
+bring-up; not decided).
+
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                    Android App (Kotlin)                     │
-│   • One-tap Start/Stop/Return  • Progress/Logs  • IPC      │
+│   • One-tap Start/Stop  • Progress/Logs  • IPC (stdio JSON) │
+│   • Device facts (model, API, abi, page size, /data/iOS_data)│
 └──────────────────────────┬──────────────────────────────────┘
-                           │ IPC
+                           │ newline-delimited JSON over stdin/stdout
 ┌──────────────────────────▼──────────────────────────────────┐
-│              Privileged Root Daemon (Rust)                  │
-│   • Manages xnuhost lifecycle  • Mounts /data/iOS_data/ios.img│
-│   • Managed under KazeSU (KernelSU)                         │
+│              Privileged Root Daemon (Rust, viosd)           │
+│   • Manages xnuhost lifecycle  • /data/iOS_data/ios.img      │
+│   • Managed under KazeSU (KernelSU) — target for A2         │
 └──────────────────────────┬──────────────────────────────────┘
                            │
 ┌──────────────────────────▼──────────────────────────────────┐
@@ -49,7 +71,7 @@
 │   • xh-core: syscall trapping, AArch64 page tables          │
 │   • xnuloader: loads prelinked iOS Mach-O image             │
 │   • onebridges MediaTek backends:                           │
-│      - Display/GPU: DRM/KMS + Panfrost GLES 3.1 composition │
+│      - Display/GPU: DRM/KMS + host GLES bridge (open)       │
 │      - Video: MediaCodec HEVC/H264 (VideoToolbox bridge)    │
 │      - Audio: AAudio                                        │
 │      - Input: evdev touch → IOHID                           │
@@ -62,8 +84,8 @@
 
 ### Verified Facts
 - **Android vendor GLES:** `gles-test` on V2440 verified **OpenGL ES renderer `ARM Mali-G57 MC2`**, runtime **OpenGL ES 3.2 v1.r38p1**, GLES 3.1 shader compilation/linking, triangle rendering, and `glReadPixels` readback. Center RGBA `[131, 58, 66, 255]` vs background `[26, 26, 26, 255]`. This is **not** Panfrost, iOS, Metal, or CoreAnimation proof. See `docs/gles-test-v2440.md`.
-- **Device Root:** DFRoot + KazeSU grants functional `su` (`uid=0(root)`).
-- **Persistent Data Directory:** Created `/data/iOS_data` on device (mode `0777`).
+- **Device Root:** DFRoot + KazeSU grants functional `su` (`uid=0(root)` `context=u:r:ksu:s0`).
+- **Persistent Data Directory:** `/data/iOS_data` exists on device (mode `0777`); **no `ios.img` yet**. The launcher's read-only check reports `iOS data present` / `no ios.img`.
 - **DRM Node:** `/dev/dri/card0` exists (`14000000.dispsys_config`), mapped to display system.
 - **GPU Node:** `/dev/mali0` exists (Mali closed driver node, `mali_kbase_mt6835` module loaded).
 - **Display Controller:** MediaTek MMSYS (`mediatek,mt6835-mmsys`), base `0x14000000`, status `okay`.
@@ -77,28 +99,38 @@
   - `OneiOS` (`akshaynexus/OneiOS`) is heavily tied to Qualcomm/Adreno (`drm2kgsl`, `/dev/kgsl-3d0`). Cannot be used as a direct base without full bridge rewrite.
 - **MediaTek Tracker Prior Art:**
   - Lenovo Xiaoxin Pad 12.1 2025 (`MT6835` / Mali-G57) tracked in `UniXNU` family (`LittleStar-OuO/UniXNU-tb365fc`).
+- **Hosted-XNU gate (CI, M1):** `.github/workflows/build-xnuhost-v2440.yml` cross-compiles upstream `xnuhost` + synthetic test kernel for `aarch64-linux-android` (static, no Apple content); `tools/xnuhost-gate{.sh,.ps1}` / `xnuhost-gate-phone.sh` run the upstream five-boot check on the phone (test-only, `/data/local/tmp`). Earlier session recorded boots 1, 2b, 3, 4 passing and boot 5 failing on 28 KiB VmPTE under the 64 KiB trim floor (test-only); re-verify logs before quoting numbers.
 
 ### Unverified / Pending Research
 - Whether a mainline Panfrost `.ko` can be built for kernel 5.15.197 and loaded via KernelSU.
-- exact display timings (need panel driver source or EDID).
+- GPU bridge decision: vendor Mali GLES 3.2 bridge vs. Panfrost kmod vs. software fallback.
+- Exact display timings (need panel driver source or EDID).
 - Whether `vivo_ts` (event4) is the primary touch device or just a wrapper.
 
 ---
 
 ## 5. Important Decisions & Reasoning
 1. **Hosted XNU over Native Boot:** Selected because bootloader MUST remain locked. Native UEFI/bootloader hacks are impossible without unlocking.
-2. **OpenGL ES 3.1 over Vulkan/Metal:** Selected because Mali-G57 (v9) lacks conformant Vulkan in PanVK. CoreAnimation will compose via GLES 3.1.
+2. **Host GLES over Vulkan/Metal:** Mali-G57 (v9) lacks conformant Vulkan in PanVK; the vendor GLES 3.2 stack is what is verified on the phone. CoreAnimation composition path is still open.
 3. **Dedicated Data Folder (`/data/iOS_data`):** Holds `ios.img` loop mount to avoid repartitioning stock Android storage.
-4. **Display Bridge Strategy:** Use MediaTek MMSYS DRM/KMS (`/dev/dri/card0`) for framebuffer control; Panfrost render node if/when module is available; fallback to software rendering via `mesa` `llvmpipe` initially.
+4. **Display Bridge Strategy:** Use MediaTek MMSYS DRM/KMS (`/dev/dri/card0`) for framebuffer control; GPU path open (vendor GLES bridge / Panfrost if a kmod can be built / software fallback).
+5. **App ↔ daemon IPC (A1, 2026-12-18):** newline-delimited JSON over the child's stdin/stdout pipes — no socket, port, permission or SELinux file needed; pipe EOF makes the daemon exit, so it cannot orphan; still works when the daemon is later spawned under `su -c`.
+6. **APK packaging (A1):** `viosd` is built by CI with NDK r28c and packaged as `jniLibs/arm64-v8a/libviosd.so` (`useLegacyPackaging = true`), extracted to `nativeLibraryDir` as an executable, spawned by the Kotlin app. Package `com.vios.launcher`, `0.1.0-a1`, minSdk 29, targetSdk 36.
+7. **CI debug signing (A1, commit `19aaf23`):** CI signs with a project debug key stored in repo secrets `VIOS_KEYSTORE_B64` / `VIOS_KEYSTORE_PASSWORD` (RSA 2048, alias `vios`, `CN=ViOS debug`, cert SHA-256 `8b1d941a…09cbc4`), so `adb install -r` updates in place across CI runs. `*.keystore`/`*.jks` gitignored; local builds without `-Pvios.keystore` keep `~/.android/debug.keystore`.
 
 ---
 
 ## 6. Implemented Features & Changed Files
-- Repository initialized at `E:\ViOS` and pushed to `https://github.com/hamzaphone34861-ship-it/viOS` (private). **Renamed 2026-12-12 for privacy (the old account name contained the user's real name/email): the canonical URL is now `https://github.com/HelloGuyWhoSeesThis/viOS`; the old URL redirects.**
-- Tracker registered: `vivo-v50-lite-5g` with lineage to `LittleStar-OuO/UniXNU-tb365fc`, GPU area `in-progress`. **2026-12-12:** tracker account `github_login` now `HelloGuyWhoSeesThis`; repo tracked as fork 797 with the new name/URL, pre-rename fork 778 is a duplicate awaiting an admin delete (see `docs/tracker-rename-2026-12-12.md`).
-- Created `CLAUDE.md`, `AGENTS.md`, `.gitignore`, `.claude/skills/iosonand-tracker/SKILL.md`.
-- Created `/data/iOS_data` on phone via root.
-- Integrated GitHub CLI & authenticated with iOSOnAnd Tracker (`https://hackios.appaiproxy.com`).
+- Repository `E:\ViOS`, branch `master` → `https://github.com/HelloGuyWhoSeesThis/viOS` (private; renamed 2026-12-12 from `hamzaphone34861-ship-it/viOS` for privacy).
+- Tracker: `vivo-v50-lite-5g` at `https://hackios.appaiproxy.com/device/vivo-v50-lite-5g`; fork 797 tracked, pre-rename fork 778 pending admin delete (`docs/tracker-rename-2026-12-12.md`); GPU area updated to vendor GLES findings. Tracker prefs (`~/.config/iosonand/agent-prefs.json`): `updates: ask`, `posts: ask` (asked 2026-12-12).
+- **A1 app + daemon** (HEAD `a6f1cdc`, 2026-12-18):
+  - `app/` — Gradle project: `launcher/` Kotlin `com.vios.launcher` (`MainActivity.kt`: spawns daemon, JSON protocol, Start/Ping/Stop, read-only device facts, log view), manifest, layout/strings/theme/icon; `build.gradle.kts` optional `-Pvios.keystore` signing.
+  - `daemon/` — Rust crate `viosd` 0.1.0: `src/lib.rs` (protocol structs, state machine, facts, 7 tests), `src/main.rs` (stdio loop, bounded line reader with 64 KiB drain, `--self-test`, 3 tests), `Cargo.lock`.
+  - `.github/workflows/build-app-v2440.yml` — NDK daemon build, Gradle APK build with project keystore, `apksigner` cert print, APK artifact `vios-launcher-a1-debug-apk`.
+  - `docs/app-milestone-a1.md` — protocol, safety, signing, and on-phone evidence.
+  - `runtime/` — `gles-test`, `display-test`; `board/` — device facts; `tools/` — `xnuhost-gate*`, `handoff.mjs`; `.claude/skills/iosonand-tracker/SKILL.md`.
+- Created `CLAUDE.md`, `AGENTS.md`, `.gitignore`, `docs/` (including `diag-readonly-v2440.md`, `gles-test-v2440.md`, `plan-ios-boot-v2440.md`, `app-milestone-a1.md`).
+- Created `/data/iOS_data` on phone via root (only persistent phone change; user data, never wipe).
 - Configured living handoff hooks in `.claude/settings.local.json`.
 
 ---
@@ -110,33 +142,45 @@
 - GPU module check: `mali_kbase_mt6835` loaded (closed), `panfrost` not present (EXPECTED)
 - Display DT: `mediatek,mt6835-mmsys` at `0x14000000`, DSI panel `pd2435,tm,nt37703a,vdo` (VERIFIED)
 - Touch DT: `goodix_sidefp`, `goodix_udfp`, `focaltech_sidefp` + virtual `vivo_ts` (event4) (VERIFIED)
-- `gles-test` CI + phone run on V2440: `display-test`, `diag`, `gles-test` CI builds; Android vendor Mali GLES render + `glReadPixels` readback PASS; no iOS/GPU-compositing claim.
+- `gles-test` CI + phone run on V2440: Android vendor Mali GLES render + `glReadPixels` readback PASS; no iOS/GPU-compositing claim.
+- `daemon` tests (local): `cargo +stable-x86_64-pc-windows-gnu test` in `E:\ViOS\daemon` → 10 tests pass (7 lib + 3 bin); `viosd --self-test` → PASS. (Local Rust: rustup user-level stable 1.100.1; default msvc toolchain cannot link locally — use the gnu toolchain; CI uses NDK.)
+- A1 CI runs: `50379404793` (`475465f`), `50380229730` (`e34a009`), `50381909263` (`9fe01f9`), `50382904340` (`74b971f`), `50384035331` (`19aaf23`) — all green.
+- **A1 on the V2440 (2026-12-18, CI run `50384035331`, APK sha256 `0bb03d3fb71fd4de6c894c4f4ea8a8b19c60e2956b4c5d162e6845753e52b04d`, cert `CN=ViOS debug`):**
+  - `adb install` → Success; `versionName=0.1.0-a1`, `primaryCpuAbi=arm64-v8a`; `libviosd.so` extracted to `.../lib/arm64/`.
+  - Launch: screen shows `vivo V2440 (V2440)`, `Android 16 (API 36)`, `arm64-v8a`, `page 4096 bytes`, `iOS data present`, `launcher 0.1.0-a1 (A1)`; title clears the status bar.
+  - Start daemon: PK spawns daemon; log shows `hello (#1)`, `start (#2)`, `viosd 0.1.0 starting (protocol 1, pid …, uid …, stub)`, hello/start replies, `iOS data: /data/iOS_data present, no ios.img (read-only check, nothing is written)`, `state=running (stub)`; status **`daemon: running / stub`**.
+  - Ping: `hello` answered repeatedly.
+  - Stop daemon: `shutdown (#3)` → `shutdown requested` → `reply shutdown: bye` → `daemon exited (code 0)`; status `daemon: not running / exited`; no daemon process left.
+  - No `FATAL EXCEPTION` in logcat. Evidence + screenshots in `docs/app-milestone-a1.md` (`artifacts/a1-shot4-v3-start.png`, `a1-shot5-updated-launch.png`, `a1-shot6-updated-start.png`, `a1-shot7-updated-stop.png`; untracked in `artifacts/`).
 
 ---
 
 ## 8. Current Progress & Incomplete Work
 - **Phase 1 (Board config & hardware probe):** COMPLETE
-- **Phase 2 (Display + touch bridge):** NEXT — DRM/KMS framebuffer takeover, evdev → IOHID
+- **Phase 2 (Display + touch bridge):** PENDING — DRM/KMS framebuffer client, evdev → IOHID (note: DRM modeset/page-flip writes are safety-rule territory — ask first)
 - **Phase 3 (Storage / iOS rootfs):** PENDING
-- **Phase 4 (GPU bridge — Panfrost GLES 3.1):** PENDING (requires Panfrost kmod build)
+- **Phase 4 (GPU bridge):** PENDING — GPU path open (vendor Mali GLES 3.2 verified on host; Panfrost kmod not present)
 - **Phase 5 (MediaCodec / VideoToolbox):** PENDING
 - **Phase 6 (Audio, sensors, network):** PENDING
-- **Phase 7 (Android launcher app + daemon):** PENDING
+- **Phase 7 (Android launcher app + daemon):** IN PROGRESS — **A1 DONE** (launcher + unprivileged `viosd` stub, stdio JSON IPC, CI APK, installed & verified on V2440). **Next: A2** — spawn the same daemon via KazeSU (`su -c`), report actual uid/SELinux context (read-only).
 - **Phase 8 (Polish):** PENDING
 
 ---
 
 ## 9. Next Concrete Steps
-1. **Phase 2a:** Write minimal DRM/KMS framebuffer client (Rust) to test taking control of `/dev/dri/card0` and drawing a test pattern.
-2. **Phase 2b:** Map `vivo_ts` (event4) evdev events to IOHID format for XNU.
-3. **Phase 2c:** Attempt building Panfrost kernel module for 5.15.197 (from mainline) and test loading via KernelSU.
-4. Begin `xnuhost` integration using OneiOS `xh-core` + `xnuloader` crates (MIT, importable as git deps).
+1. **A2 (app/daemon):** run `viosd` through KazeSU `su -c`, verify actual `uid`/SELinux context in the app log; keep read-only; details in `docs/plan-ios-boot-v2440.md` / `docs/app-milestone-a1.md`.
+2. **Phase 2a:** Write minimal DRM/KMS framebuffer client (Rust) to test `/dev/dri/card0`; **analyze first for safety-rule risk (modeset/page flip persists across reboot) and get explicit user yes before running anything that writes KMS state.**
+3. **Phase 2b:** Map `vivo_ts` (event4) evdev events to IOHID format for XNU (read-only event read first).
+4. **GPU bridge:** decide vendor GLES bridge vs. attempt Panfrost kmod for 5.15.197 (module loading via KazeSU is a persistence/risk item — ask first).
+5. Begin `xnuhost` integration using OneiOS `xh-core` + `xnuloader` crates (MIT, importable as git deps).
+6. Optionally refresh the tracker row with A1/A2 status (prefs: `ask` — ask user first).
 
 ---
 
 ## 10. Important Restrictions Reminder
 - **LOCKED BOOTLOADER:** Do not unlock or attempt bootloader-level flashing.
-- **PERMISSIONS:** Ask for approval before making external downloads, deletions, or device modifications.
+- **SAFETY RULE (§0):** any chance of brick/data loss → don't; ask and wait for explicit yes. Persistence test applies.
+- **PERMISSIONS:** Ask for approval before external downloads, deletions, device modifications, or tracker updates.
 
 ---
 

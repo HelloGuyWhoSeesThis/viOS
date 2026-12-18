@@ -4,6 +4,7 @@
 **Repository:** `E:\ViOS`, branch `master`, remote `https://github.com/HelloGuyWhoSeesThis/viOS.git`  
 **Snapshot `HEAD`:** `7cdecd383ee22b98782072e491662da9c333707f` (`7cdecd3`)  
 **Post-snapshot edits (2026-12-12):** the GitHub account/repo was renamed to `HelloGuyWhoSeesThis/viOS` for privacy (the old account name contained the user's real name/email; the old URL still redirects, gist URLs resolve under both names); the user's safety rule was added; remote `origin` now points at the new URL. No code or evidence content changed.
+**Post-snapshot addendum (2026-12-18):** later work — tracker updates, fork state, local Rust, OneiOS fork host row + `xnuhost` gate CI, and milestone A1 (Kotlin launcher + Rust `viosd` stub installed and verified on the V2440) — is recorded in the **Addendum** at the end of this file and in `HANDOFF.md`. Sections below remain the 2026-12-11 snapshot; where they say `app/` is empty, no daemon exists, no `Cargo.lock`, no tracker prefs, or no local Rust, the Addendum supersedes them. The safety rule (brick/data-loss → do not do it; persistence test; ask for explicit yes) is unchanged and highest priority.
 **Source:** current conversation, repo contents, committed `HANDOFF.md`, `CLAUDE.md`, `AGENTS.md`, source, generated test evidence, GitHub CI output, phone output, tracker output, and cited public sources.  
 **Accuracy rule:** **verified** means directly observed in repo, phone output, CI, or tracker; **repo-recorded** means `HANDOFF.md`/project docs claim it but it was not independently rechecked in every test; **research** means checked against external docs/source; **assumption** means planned inference, not proof; **unfinished** means not implemented or not tested. **Nothing below invents iOS success.**
 
@@ -878,3 +879,27 @@ Current `diag`, `display-test` must not be run; `diag-readonly` read-only only.
 Next: verify su root, run only /data/local/tmp/diag-readonly on V2440,
 save sanitized output, push + update GitHub + iOSOnAnd with verified claims.
 ```
+
+---
+
+## Addendum — 2026-12-18 (supersedes snapshot status where they differ)
+
+**Safety rule unchanged (highest priority):** if anything has a chance of bricking the phone or losing data, do not do it — ask and wait for explicit yes. Persistence test: if an action leaves nothing behind after a reboot it is allowed, but still ask first. Never modeset/write DRM/KMS state, never write MTK partitions or `nvram`/`nvdata`/`nvcfg`/`protect1`/`protect2`/`persist`, never reflash/unlock/`adb remount`/repartition/format/wipe `/data`, never overwrite/delete a working component in place. Full wording: `AGENTS.md`. Recorded at the top of `HANDOFF.md` and in `CLAUDE.md`.
+
+**What changed since the 2026-12-11 snapshot (all verified in repo / CI / phone output):**
+
+- **Tracker:** row `vivo-v50-lite-5g` updated (GPU area to vendor Mali GLES 3.2 render/readback findings, not iOS/Panfrost). Fork 797 tracked under `HelloGuyWhoSeesThis`; pre-rename fork 778 pending admin delete (`docs/tracker-rename-2026-12-12.md`). Prefs file now exists: `~/.config/iosonand/agent-prefs.json` → `updates: ask`, `posts: ask` (asked 2026-12-12).
+- **Local tooling:** user-level rustup stable 1.100.1 installed (default msvc toolchain lacks `link.exe` locally; `cargo +stable-x86_64-pc-windows-gnu test` in `E:\ViOS\daemon` works). Android SDK at `C:\Users\hamza\AppData\Local\Android\Sdk` (platforms android-36/37, build-tools 36.0.0, no NDK locally); JDK 17.
+- **OneiOS fork / `xnuhost` gate:** OneiOS fork host row M2 (`vivo-v50-lite-5g` + `host-vivo-v50-lite-5g-mt6835.toml`); repo has `.github/workflows/build-xnuhost-v2440.yml` (cross-compiles upstream `xnuhost` + synthetic test kernel for `aarch64-linux-android`, static, no Apple content) and `tools/xnuhost-gate*.sh/.ps1` (upstream five-boot check, test-only, `/data/local/tmp`). Earlier session recorded boots 1, 2b, 3, 4 passing and boot 5 failing on 28 KiB VmPTE under the 64 KiB trim floor (test-only). **No iOS has booted; no `ios.img`; no XNU image built.**
+- **Milestone A1 (app + daemon) DONE and verified on the V2440** (commits `475465f` … `a6f1cdc`, CI runs `50379404793`, `50380229730`, `50381909263`, `50382904340`, `50384035331` all green):
+  - `app/` now contains a Gradle project (`launcher/`, Kotlin `com.vios.launcher`, `0.1.0-a1`, minSdk 29, targetSdk 36, AGP 8.13.2, Kotlin 2.1.21, JDK 17).
+  - `daemon/` now contains Rust crate `viosd` 0.1.0 (unprivileged stub), `Cargo.lock` committed; 7 lib + 3 bin tests pass locally, `--self-test` PASS.
+  - IPC: newline-delimited JSON over child stdin/stdout pipes (no socket/port/permission); bounded line reader (64 KiB drain); pipe EOF ends daemon.
+  - `viosd` built by CI with NDK r28c and packaged as `jniLibs/arm64-v8a/libviosd.so` (`useLegacyPackaging = true`); `.github/workflows/build-app-v2440.yml` uploads artifact `vios-launcher-a1-debug-apk`.
+  - CI debug signing with project debug key from repo secrets `VIOS_KEYSTORE_B64` / `VIOS_KEYSTORE_PASSWORD` (`CN=ViOS debug`, alias `vios`, cert SHA-256 `8b1d941a…09cbc4`); `*.keystore`/`*.jks` gitignored; one-time uninstall needed only when changing from the old throwaway-key build; subsequent updates use `adb install -r`.
+  - On-phone (APK sha256 `0bb03d3f…b04d`): installed `0.1.0-a1` arm64-v8a; launch shows `vivo V2440 (V2440)`, `Android 16 (API 36)`, `arm64-v8a`, `page 4096 bytes`, `iOS data present`, status `not running`; Start → `daemon: running / stub` with pid/uid/stub hello & start replies and read-only `/data/iOS_data` check (`no ios.img`, nothing written); Ping answered; Stop → `shutdown` → `daemon exited (code 0)`; no `FATAL EXCEPTION`. Evidence: `docs/app-milestone-a1.md`, screenshots `artifacts/a1-shot4-v3-start.png`, `a1-shot5-updated-launch.png`, `a1-shot6-updated-start.png`, `a1-shot7-updated-stop.png`.
+- **`CLAUDE.md` fixed:** architecture line no longer says "GLES 3.1 via Panfrost"; now host GPU bridge open (vendor Mali GLES 3.2 verified on host; no `panfrost.ko` on stock kernel), plus the safety rule.
+- **`HANDOFF.md` refreshed** to this state (safety rule §0, phases, A1 row, next steps).
+- **Next:** milestone A2 — spawn the same `viosd` through KazeSU (`su -c`), report actual `uid`/SELinux context (read-only). Phase 2 (DRM/KMS display) requires explicit user yes before any KMS modeset/page-flip write. Tracker update for A1/A2 only after asking the user (prefs: `ask`).
+- **Do-not-invent additions:** do not claim iOS boot, `ios.img`, root daemon (A2), DRM modeset, Panfrost, or tracker GPU `works`; A1 proves only the unprivileged stub lifecycle + read-only facts.
+
