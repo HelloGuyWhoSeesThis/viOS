@@ -98,3 +98,15 @@ the CI build.
   `start`/`stop` flip the state, does `shutdown` exit cleanly.
 - Then the first privileged step, still a stub: start the same daemon through KazeSU
   (`su -c`) and report the uid/context it actually gets, read-only.
+
+## Evidence (2026-12-18)
+
+- CI run `50380229730` on `e34a009` (workflow `build-app-v2440.yml`): all steps green.
+  - host tests: `7 passed` (`lib`) + `3 passed` (`main`), `PASS self-test: 0 check(s) failed`
+  - cross-compile: `viosd: ELF 64-bit LSB pie executable, ARM aarch64, dynamically linked,
+    interpreter /system/bin/linker64, for Android 29, built by NDK r28c (13676358), stripped`
+  - APK listing: `lib/arm64-v8a/libviosd.so` 449640 bytes uncompressed
+  - `launcher-debug.apk` sha256 `bf3c2f4e5a25bd112906978336ba2886544bb17574650348a376cd3a92c88b5b`
+    (matches the downloaded artifact)
+- Downloaded (gitignored) to `artifacts/a1-apk/app/launcher/build/outputs/apk/debug/launcher-debug.apk`.
+- **Not installed on the phone yet.** Nothing in A1 has run on the V2440.

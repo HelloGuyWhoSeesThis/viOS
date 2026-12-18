@@ -17,6 +17,7 @@ of being flashed as a boot image or run in a software CPU emulator.
 |---|---|---|
 | Android host GLES render + readback on the phone | **works** (test binary only) | [`docs/gles-test-v2440.md`](docs/gles-test-v2440.md) — `OpenGL ES 3.2 v1.r38p1`, `ARM`, `Mali-G57 MC2`, center pixel `[131,58,66,255]` vs background `[26,26,26,255]` |
 | Read-only DRM probe (`diag-readonly`) | **built in CI; blocked on the phone** | [`docs/diag-readonly-v2440.md`](docs/diag-readonly-v2440.md) — `open /dev/dri/card0 O_RDONLY` → `errno=13 EACCES`, no root shell at the time |
+| Android launcher + daemon stub (A1) | **built in CI; not yet run on the phone** | [`docs/app-milestone-a1.md`](docs/app-milestone-a1.md) — Kotlin `com.vios.launcher` + Rust `viosd` on stdio JSON, packaged as `libviosd.so`; 10 host tests + `--self-test` pass, APK listing carries the daemon; unprivileged, loads nothing, no root |
 | XNU build / `xnuhost` bring-up | not started | — |
 | Display takeover, touch, GPU, Wi-Fi, audio, storage | not started | — |
 | iOS, Metal, CoreAnimation, SpringBoard | not proven | — |
@@ -47,6 +48,8 @@ No `fastboot`, no recovery, no `adb remount`, no repartitioning, no replaced ven
 ## Repository layout
 
 ```
+app/                     Android launcher (Kotlin, com.vios.launcher, milestone A1)
+daemon/                  viosd, the Rust daemon (A1: unprivileged stdio JSON stub)
 runtime/gles-test/       Rust EGL/GLES 3.1 render + readback test (host graphics sanity)
 runtime/display-test/    Rust DRM test (display-test, diag) and the read-only C probe
                          src/diag-readonly.c — documented read-only DRM queries only
@@ -65,6 +68,8 @@ is required if you use CI.
 - Workflow: [`.github/workflows/build-display-test.yml`](.github/workflows/build-display-test.yml)
 - Artifacts: `display-test-aarch64-android`, `gles-test-aarch64-android`,
   `diag-readonly-aarch64-android` (30-day retention)
+- Launcher workflow: [`.github/workflows/build-app-v2440.yml`](.github/workflows/build-app-v2440.yml)
+  — artifact `vios-launcher-a1-debug-apk` (debug-signed, contains `libviosd.so`)
 
 Locally, with Rust and the Android NDK:
 
