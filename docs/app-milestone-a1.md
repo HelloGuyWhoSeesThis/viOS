@@ -155,3 +155,23 @@ runs), instead of the runner's throwaway debug key:
 - The workflow decodes the secret into `$RUNNER_TEMP` and prints `apksigner verify
   --print-certs` so the certificate is in the CI log.
 - This is a **debug** key, not a release key; `*.keystore` / `*.jks` are gitignored.
+
+## After the update (V2440, 2026-12-18 22:44)
+
+CI run `50384035331` (`19aaf23`, first build signed with the project debug key,
+`CN=ViOS debug`, APK sha256 `0bb03d3fb71fd4de6c894c4f4ea8a8b19c60e2956b4c5d162e6845753e52b04d`)
+was installed once over the old throwaway-key build (uninstall + install, since the keys
+differ). Repeating the whole flow on that build:
+
+- Launch: title clears the status bar; facts unchanged (`vivo V2440`, API 36, arm64-v8a,
+  page 4096, `iOS data present`).
+- **Start daemon**: status `daemon: running / stub`; log shows `hello (#1)`, `start (#2)`,
+  `viosd 0.1.0 starting (protocol 1, pid 15460, uid 10715, stub)`, hello reply, `start requested`,
+  `stub - no XNU, no image set, no device access`,
+  `iOS data: /data/iOS_data present, no ios.img (read-only check, nothing is written)`,
+  `state=running (stub)`, `reply start: stub started; nothing is loaded`.
+- **Stop daemon**: `shutdown (#3)` -> `shutdown requested` -> `reply shutdown: bye` ->
+  `daemon exited (code 0)`; status `daemon: not running / exited`.
+- No `FATAL EXCEPTION` in logcat. Screenshots `artifacts/a1-shot6-updated-start.png`,
+  `a1-shot7-updated-stop.png`.
+- Later updates can now use plain `adb install -r` (same signing key).
