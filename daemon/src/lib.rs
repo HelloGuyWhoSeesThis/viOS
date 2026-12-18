@@ -13,7 +13,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Protocol revision. Bumped whenever a request or reply changes meaning.
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
 /// Daemon name used in `hello`.
 pub const NAME: &str = "viosd";
 /// Crate version, reported by `hello` and `--version`.
@@ -149,7 +149,7 @@ impl Daemon {
                 Outcome {
                     events: vec![
                         Event::info("start requested"),
-                        Event::info("milestone A1: stub - no XNU, no image set, no device access"),
+                        Event::info("milestone A2: stub - no XNU, no image set, no device access"),
                         Event::info(format!(
                             "iOS data: {} (read-only check, nothing is written)",
                             ios_data_summary()
@@ -222,6 +222,7 @@ impl Daemon {
             "pid": std::process::id(),
             "uid": current_uid(),
             "root": current_uid() == Some(0),
+            "selinux_context": current_selinux_context(),
             "arch": std::env::consts::ARCH,
             "stub": true,
             "state": self.state().as_str(),
@@ -261,6 +262,13 @@ pub fn current_uid() -> Option<u32> {
     None
 }
 
+/// Current SELinux domain, read from procfs. `None` when unavailable or denied.
+pub fn current_selinux_context() -> Option<String> {
+    let context = std::fs::read_to_string("/proc/self/attr/current").ok()?;
+    let context = context.trim();
+    (!context.is_empty()).then(|| context.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -279,6 +287,8 @@ mod tests {
         let data = out.reply.data.expect("hello carries facts");
         assert_eq!(data["protocol"], PROTOCOL);
         assert_eq!(data["stub"], true);
+        assert!(data["uid"].is_number() || data["uid"].is_null());
+        assert!(data["selinux_context"].is_string() || data["selinux_context"].is_null());
         assert!(!out.exit);
     }
 

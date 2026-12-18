@@ -48,8 +48,8 @@ No `fastboot`, no recovery, no `adb remount`, no repartitioning, no replaced ven
 ## Repository layout
 
 ```
-app/                     Android launcher (Kotlin, com.vios.launcher, milestone A1)
-daemon/                  viosd, the Rust daemon (A1: unprivileged stdio JSON stub)
+app/                     Android launcher (Kotlin, com.vios.launcher, milestone A2)
+daemon/                  viosd, the Rust daemon (A2: read-only stdio JSON stub, KazeSU uid/context)
 runtime/gles-test/       Rust EGL/GLES 3.1 render + readback test (host graphics sanity)
 runtime/display-test/    Rust DRM test (display-test, diag) and the read-only C probe
                          src/diag-readonly.c — documented read-only DRM queries only

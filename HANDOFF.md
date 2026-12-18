@@ -115,7 +115,7 @@ bring-up; not decided).
 2. **Host GLES over Vulkan/Metal:** Mali-G57 (v9) lacks conformant Vulkan in PanVK; the vendor GLES 3.2 stack is what is verified on the phone. CoreAnimation composition path is still open.
 3. **Dedicated Data Folder (`/data/iOS_data`):** Holds `ios.img` loop mount to avoid repartitioning stock Android storage.
 4. **Display Bridge Strategy:** Use MediaTek MMSYS DRM/KMS (`/dev/dri/card0`) for framebuffer control; GPU path open (vendor GLES bridge / Panfrost if a kmod can be built / software fallback).
-5. **App ↔ daemon IPC (A1, 2026-12-18):** newline-delimited JSON over the child's stdin/stdout pipes — no socket, port, permission or SELinux file needed; pipe EOF makes the daemon exit, so it cannot orphan; still works when the daemon is later spawned under `su -c`.
+5. **App ↔ daemon IPC (A1, 2026-12-18; A2 protocol v2):** newline-delimited JSON over the child's stdin/stdout pipes — no socket, port, permission or SELinux file needed; pipe EOF makes the daemon exit, so it cannot orphan; works unchanged under `su -c` (`exec '<path>' --stdio`). A2 adds read-only `uid` + `selinux_context` (`/proc/self/attr/current`) facts and falls back to a direct unprivileged spawn with an explicit log if `su` is missing/denied/no handshake.
 6. **APK packaging (A1):** `viosd` is built by CI with NDK r28c and packaged as `jniLibs/arm64-v8a/libviosd.so` (`useLegacyPackaging = true`), extracted to `nativeLibraryDir` as an executable, spawned by the Kotlin app. Package `com.vios.launcher`, `0.1.0-a1`, minSdk 29, targetSdk 36.
 7. **CI debug signing (A1, commit `19aaf23`):** CI signs with a project debug key stored in repo secrets `VIOS_KEYSTORE_B64` / `VIOS_KEYSTORE_PASSWORD` (RSA 2048, alias `vios`, `CN=ViOS debug`, cert SHA-256 `8b1d941a…09cbc4`), so `adb install -r` updates in place across CI runs. `*.keystore`/`*.jks` gitignored; local builds without `-Pvios.keystore` keep `~/.android/debug.keystore`.
 
@@ -128,7 +128,8 @@ bring-up; not decided).
   - `app/` — Gradle project: `launcher/` Kotlin `com.vios.launcher` (`MainActivity.kt`: spawns daemon, JSON protocol, Start/Ping/Stop, read-only device facts, log view), manifest, layout/strings/theme/icon; `build.gradle.kts` optional `-Pvios.keystore` signing.
   - `daemon/` — Rust crate `viosd` 0.1.0: `src/lib.rs` (protocol structs, state machine, facts, 7 tests), `src/main.rs` (stdio loop, bounded line reader with 64 KiB drain, `--self-test`, 3 tests), `Cargo.lock`.
   - `.github/workflows/build-app-v2440.yml` — NDK daemon build, Gradle APK build with project keystore, `apksigner` cert print, APK artifact `vios-launcher-a1-debug-apk`.
-  - `docs/app-milestone-a1.md` — protocol, safety, signing, and on-phone evidence.
+  - `docs/app-milestone-a1.md` — protocol, safety, signing, and on-phone evidence; A2 section (KazeSU launch, identity, fallback, pending device checks).
+  - **A2 app + daemon (local source, 2026-12-18, device verification pending):** `MainActivity.kt` launches `libviosd.so` via `su -c` with shell-quoted path, logs actual `uid` + `selinux_context`, only claims rooted when `uid=0` + `root=true`, falls back unprivileged (A1) if `su` fails/exits before handshake; `daemon/src/lib.rs` protocol v2 adds read-only `selinux_context` + test; local cargo + Gradle checks pass (CI pending).
   - `runtime/` — `gles-test`, `display-test`; `board/` — device facts; `tools/` — `xnuhost-gate*`, `handoff.mjs`; `.claude/skills/iosonand-tracker/SKILL.md`.
 - Created `CLAUDE.md`, `AGENTS.md`, `.gitignore`, `docs/` (including `diag-readonly-v2440.md`, `gles-test-v2440.md`, `plan-ios-boot-v2440.md`, `app-milestone-a1.md`).
 - Created `/data/iOS_data` on phone via root (only persistent phone change; user data, never wipe).
@@ -146,6 +147,7 @@ bring-up; not decided).
 - `gles-test` CI + phone run on V2440: Android vendor Mali GLES render + `glReadPixels` readback PASS; no iOS/GPU-compositing claim.
 - `daemon` tests (local): `cargo +stable-x86_64-pc-windows-gnu test` in `E:\ViOS\daemon` → 10 tests pass (7 lib + 3 bin); `viosd --self-test` → PASS. (Local Rust: rustup user-level stable 1.100.1; default msvc toolchain cannot link locally — use the gnu toolchain; CI uses NDK.)
 - A1 CI runs: `50379404793` (`475465f`), `50380229730` (`e34a009`), `50381909263` (`9fe01f9`), `50382904340` (`74b971f`), `50384035331` (`19aaf23`) — all green.
+- A2 local checks (2026-12-18): `cargo +stable-x86_64-pc-windows-gnu test` in `E:\ViOS\daemon` → 10 tests pass (7 lib + 3 bin); `.\gradlew.bat :launcher:assembleDebug --offline` in `E:\ViOS\app` → BUILD SUCCESSFUL. No APK installed after A2 yet.
 - **A1 on the V2440 (2026-12-18, CI run `50384035331`, APK sha256 `0bb03d3fb71fd4de6c894c4f4ea8a8b19c60e2956b4c5d162e6845753e52b04d`, cert `CN=ViOS debug`):**
   - `adb install` → Success; `versionName=0.1.0-a1`, `primaryCpuAbi=arm64-v8a`; `libviosd.so` extracted to `.../lib/arm64/`.
   - Launch: screen shows `vivo V2440 (V2440)`, `Android 16 (API 36)`, `arm64-v8a`, `page 4096 bytes`, `iOS data present`, `launcher 0.1.0-a1 (A1)`; title clears the status bar.
@@ -163,13 +165,13 @@ bring-up; not decided).
 - **Phase 4 (GPU bridge):** PENDING — GPU path open (vendor Mali GLES 3.2 verified on host; Panfrost kmod not present)
 - **Phase 5 (MediaCodec / VideoToolbox):** PENDING
 - **Phase 6 (Audio, sensors, network):** PENDING
-- **Phase 7 (Android launcher app + daemon):** IN PROGRESS — **A1 DONE** (launcher + unprivileged `viosd` stub, stdio JSON IPC, CI APK, installed & verified on V2440). **Next: A2** — spawn the same daemon via KazeSU (`su -c`), report actual uid/SELinux context (read-only).
+- **Phase 7 (Android launcher app + daemon):** IN PROGRESS — **A1 DONE** (launcher + unprivileged `viosd` stub, stdio JSON IPC, CI APK, installed & verified on V2440). **A2 implemented locally** (KazeSU `su -c` launch, actual uid/SELinux context, unprivileged fallback; local tests + Gradle build pass; CI build + on-device check pending).
 - **Phase 8 (Polish):** PENDING
 
 ---
 
 ## 9. Next Concrete Steps
-1. **A2 (app/daemon):** run `viosd` through KazeSU `su -c`, verify actual `uid`/SELinux context in the app log; keep read-only; details in `docs/plan-ios-boot-v2440.md` / `docs/app-milestone-a1.md`.
+1. **A2 on-device verification:** build A2 APK (CI), install with owner's yes, grant/deny KazeSU to test both rooted and unprivileged-fallback paths; verify actual `uid`/SELinux context in app log; keep read-only; details in `docs/app-milestone-a1.md` / `docs/plan-ios-boot-v2440.md`.
 2. **Phase 2a:** Write minimal DRM/KMS framebuffer client (Rust) to test `/dev/dri/card0`; **analyze first for safety-rule risk (modeset/page flip persists across reboot) and get explicit user yes before running anything that writes KMS state.**
 3. **Phase 2b:** Map `vivo_ts` (event4) evdev events to IOHID format for XNU (read-only event read first).
 4. **GPU bridge:** decide vendor GLES bridge vs. attempt Panfrost kmod for 5.15.197 (module loading via KazeSU is a persistence/risk item — ask first).

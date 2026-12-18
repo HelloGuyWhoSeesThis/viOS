@@ -97,10 +97,32 @@ cd ../app && ./gradlew :launcher:assembleDebug
 Without the `cp`, the APK still builds; Start then logs `daemon missing` and points at
 the CI build.
 
-## Next (A2)
+## Milestone A2 — KazeSU launch and runtime identity
 
-- Install the A1 APK (owner's yes) and read the log: does `hello` echo back pid/uid, does
-  `start`/`stop` flip the state, does `shutdown` exit cleanly.
+Launcher starts the same `libviosd.so --stdio` through `su -c`, with the executable path
+shell-quoted. Pipes remain the newline-delimited JSON transport. Daemon protocol v2 adds
+read-only `selinux_context` from `/proc/self/attr/current` alongside effective `uid`
+from `/proc/self/status`; hello/status show both in the log and status. Root is claimed
+only when daemon data reports `uid=0` and `root=true`.
+
+If `su` cannot be spawned or exits without a JSON handshake (missing, denied or grant
+error), the launcher logs `root unavailable: grant this app root in KazeSU and retry for
+a rooted daemon` and falls back to spawning the daemon directly, unprivileged, as in A1.
+Stop/destroy suppresses that fallback. KazeSU grant prompts and actual device identity
+(e.g. `uid=0 context=u:r:ksu:s0`) still require device verification; do not infer a
+domain name until the device reports it. No device nodes, persistent writes, or XNU
+loading are part of A2.
+
+Local checks (2026-12-18): `cargo +stable-x86_64-pc-windows-gnu test` in `daemon/`
+passed 7 lib + 3 bin tests; `.\gradlew.bat :launcher:assembleDebug --offline` in `app/`
+succeeded. On-device verification still needed: grant/deny behavior, confirm daemon
+identity, exercise hello/start/stop/shutdown and verify pipe EOF cleanup.
+
+## Next (A2 device verification)
+
+- Install the A2 APK (owner's yes) and read the log: does `hello` echo back pid/uid plus
+  SELinux context, does `start`/`stop` flip the state, does `shutdown` exit cleanly, and
+  does a denied KazeSU grant fall back unprivileged without claiming root.
 - Then the first privileged step, still a stub: start the same daemon through KazeSU
   (`su -c`) and report the uid/context it actually gets, read-only.
 

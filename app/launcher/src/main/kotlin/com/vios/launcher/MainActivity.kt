@@ -21,14 +21,15 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * ViOS launcher, milestone A1.
+ * ViOS launcher, milestone A2.
  *
  * The app spawns `libviosd.so` (the Rust daemon, packaged in jniLibs), speaks newline
  * delimited JSON with it over the child's stdin/stdout and shows what comes back.
  *
- * A1 is unprivileged on purpose: the daemon runs as the app's own uid, loads nothing,
- * opens no device node and writes no file. When the app goes away the pipe closes and
- * the daemon exits, so nothing is left running.
+ * A2 requests the daemon through KazeSU and reports its actual UID and SELinux context.
+ * If KazeSU/su is unavailable or exits without a handshake, the launcher falls back to
+ * spawning the daemon unprivileged (the A1 behavior) and says so. The stub still loads
+ * nothing and writes no file.
  */
 class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
@@ -47,6 +48,8 @@ class MainActivity : Activity() {
 
     @Volatile private var daemon: Process? = null
     @Volatile private var daemonIn: BufferedWriter? = null
+    @Volatile private var handshakeSeen = false
+    @Volatile private var suppressFallback = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,8 +66,8 @@ class MainActivity : Activity() {
 
         factsView.text = deviceFacts()
         setState("not running", "press Start")
-        log("ViOS launcher, milestone A1")
-        log("unprivileged stub: no XNU, no image set, no device access, nothing flashed")
+        log("ViOS launcher, milestone A2")
+        log("stub: no XNU, no image set, no device access, nothing flashed")
 
         startButton.setOnClickListener { startDaemon() }
         stopButton.setOnClickListener { stopDaemon() }
@@ -76,6 +79,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        suppressFallback = true
         val process = daemon
         if (process != null && process.isAlive) {
             // Ask, then wait off the UI thread; the pipe closing would also end the daemon.
@@ -112,26 +116,48 @@ class MainActivity : Activity() {
             return
         }
 
+        handshakeSeen = false
+        suppressFallback = false
         try {
-            val builder = ProcessBuilder(binary.absolutePath, "--stdio")
-            builder.redirectErrorStream(true)
-            val process = builder.start()
-            daemon = process
-            daemonIn = BufferedWriter(OutputStreamWriter(process.outputStream, Charsets.UTF_8))
-            log("spawned ${binary.name} (${applicationInfo.nativeLibraryDir})")
-            setState("starting", "handshake")
-            Thread({ pump(process) }, "viosd-reader").apply { isDaemon = true }.start()
-            sendCommand("hello")
-            sendCommand("start")
+            val command = "exec ${shellQuote(binary.absolutePath)} --stdio"
+            launchProcess(ProcessBuilder("su", "-c", command), viaSu = true, binary = binary)
         } catch (t: Throwable) {
-            log("spawn failed: ${t.javaClass.simpleName}: ${t.message}")
+            log("KazeSU spawn failed: ${t.javaClass.simpleName}: ${t.message}")
+            startUnprivilegedFallback(binary)
+        }
+    }
+
+    private fun launchProcess(builder: ProcessBuilder, viaSu: Boolean, binary: File) {
+        builder.redirectErrorStream(true)
+        val process = builder.start()
+        daemon = process
+        daemonIn = BufferedWriter(OutputStreamWriter(process.outputStream, Charsets.UTF_8))
+        if (viaSu) {
+            log("requested KazeSU for ${binary.name}; waiting for daemon identity")
+            setState("starting", "KazeSU handshake")
+        } else {
+            log("root unavailable; spawned ${binary.name} unprivileged (A1 fallback)")
+            setState("starting", "unprivileged handshake")
+        }
+        Thread({ pump(process, viaSu, binary) }, "viosd-reader").apply { isDaemon = true }.start()
+        sendCommand("hello")
+        sendCommand("start")
+    }
+
+    private fun startUnprivilegedFallback(binary: File) {
+        if (isDestroyed || suppressFallback) return
+        log("root unavailable: grant this app root in KazeSU and retry for a rooted daemon")
+        try {
+            launchProcess(ProcessBuilder(binary.absolutePath, "--stdio"), viaSu = false, binary = binary)
+        } catch (t: Throwable) {
+            log("unprivileged spawn failed: ${t.javaClass.simpleName}: ${t.message}")
             daemon = null
             daemonIn = null
             setState("not running", "spawn failed")
         }
     }
 
-    private fun pump(process: Process) {
+    private fun pump(process: Process, viaSu: Boolean, binary: File) {
         try {
             process.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                 while (true) {
@@ -149,11 +175,16 @@ class MainActivity : Activity() {
         }
         ui.post {
             log("daemon exited (code $code)")
-            if (daemon === process) {
+            val wasCurrent = daemon === process
+            if (wasCurrent) {
                 daemon = null
                 daemonIn = null
             }
-            setState("not running", "exited")
+            if (wasCurrent && viaSu && !handshakeSeen && !suppressFallback && !isDestroyed) {
+                startUnprivilegedFallback(binary)
+            } else {
+                setState("not running", if (code == 0) "stopped" else "exited")
+            }
         }
     }
 
@@ -177,6 +208,7 @@ class MainActivity : Activity() {
             log("daemon| $level: ${json.optString("line")}")
             return
         }
+        handshakeSeen = true
 
         val ok = json.optBoolean("ok", false)
         val cmd = json.optString("cmd")
@@ -185,15 +217,30 @@ class MainActivity : Activity() {
         if (state.isNotEmpty()) {
             setState(state, describe(json))
         }
+        val data = json.optJSONObject("data")
+        if (data != null && (cmd == "hello" || cmd == "status")) {
+            val uid = field(data, "uid")
+            val context = field(data, "selinux_context")
+            val rooted = data.optBoolean("root", false) && uid == "0"
+            val launch = if (rooted) "rooted" else "unprivileged (root not obtained)"
+            log("identity| $launch uid=$uid context=$context")
+            setState(if (rooted) "rooted" else "unprivileged", "uid=$uid context=$context")
+        }
         log((if (ok) "reply| $cmd: " else "error| $cmd: ") + message)
     }
 
     private fun describe(json: JSONObject): String {
         val data = json.optJSONObject("data") ?: return "stub"
-        val uid = data.opt("uid")?.toString() ?: "?"
+        val uid = field(data, "uid")
         val pid = data.optInt("pid", 0)
-        val root = if (data.optBoolean("root", false)) "root" else "unprivileged"
-        return "pid $pid, uid $uid, $root, stub"
+        val root = if (data.optBoolean("root", false) && uid == "0") "root" else "unprivileged"
+        val context = field(data, "selinux_context")
+        return "pid $pid, uid=$uid context=$context, $root, stub"
+    }
+
+    private fun field(data: JSONObject, key: String): String {
+        val value = data.opt(key)
+        return if (value == null || value == JSONObject.NULL) "?" else value.toString()
     }
 
     private fun sendCommand(command: String) {
@@ -216,6 +263,7 @@ class MainActivity : Activity() {
     }
 
     private fun stopDaemon() {
+        suppressFallback = true
         val process = daemon
         if (process == null || !process.isAlive) {
             log("daemon not running")
@@ -255,7 +303,7 @@ class MainActivity : Activity() {
             appendLine("abi       $abi")
             appendLine("page      $pageSize bytes")
             appendLine("iOS data  $ios")
-            append("launcher  ${BuildConfig.VERSION_NAME} (A1)")
+            append("launcher  ${BuildConfig.VERSION_NAME} (A2)")
         }
     }
 
@@ -281,4 +329,6 @@ class MainActivity : Activity() {
         const val DAEMON_NAME = "libviosd.so"
         const val MAX_LOG_LINES = 400
     }
+
+    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 }
