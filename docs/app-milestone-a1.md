@@ -115,3 +115,29 @@ the CI build.
     (matches the downloaded artifact)
 - Downloaded (gitignored) to `artifacts/a1-apk/app/launcher/build/outputs/apk/debug/launcher-debug.apk`.
 - **Not installed on the phone yet.** Nothing in A1 has run on the V2440.
+
+## On the phone (V2440, 2026-12-18)
+
+Installed from CI artifact run `50381909263` (`9fe01f9`), sha256
+`093e596f0c02d6fcab8814b03a0a00c5591b7f092bf83f5415d78607659057a4`:
+
+- `adb install -r` -> `Success`; `dumpsys package com.vios.launcher`: versionName
+  `0.1.0-a1`, `primaryCpuAbi=arm64-v8a`, `targetSdk=36`.
+- `libviosd.so` extracted to `/data/app/.../lib/arm64/libviosd.so`, 449640 bytes,
+  `-rwxr-xr-x system system`.
+- App opens, no `FATAL EXCEPTION` in logcat. Screen shows: `device vivo V2440 (V2440)`,
+  `android 16 (API 36)`, `abi arm64-v8a`, `page 4096 bytes`, `iOS data present`,
+  `launcher 0.1.0-a1 (A1)`.
+- **Start daemon**: log shows `spawned libviosd.so (...)`, `app| hello (#1)`,
+  `daemon| viosd 0.1.0 starting (protocol 1, pid 8101, uid 10713, stub)`,
+  `reply| hello: viosd 0.1.0, protocol 1, stub (no XNU)`; status becomes
+  `daemon: idle / pid 8101, uid 10713, unprivileged, stub`.
+- **Ping (hello)**: repeated taps each answered with the same reply.
+- **Stop daemon**: `app| shutdown`, `daemon| info: shutdown requested`,
+  `reply| shutdown: bye`, `daemon exited (code 0)`; status `daemon: not running / exited`.
+- Screenshots: `artifacts/a1-shot1.png` (launched), `a1-shot2-start.png` (after Start +
+  Ping), `a1-shot3-stop.png` (after Stop).
+
+Two things seen on the device and fixed in the next build: the Start button only sent
+`hello` (state stayed `idle`; it now sends `hello` then `start`, so the state reaches
+`running`), and the layout drew under the status bar (`fitsSystemWindows` added).

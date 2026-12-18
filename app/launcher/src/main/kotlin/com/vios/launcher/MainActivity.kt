@@ -122,6 +122,7 @@ class MainActivity : Activity() {
             setState("starting", "handshake")
             Thread({ pump(process) }, "viosd-reader").apply { isDaemon = true }.start()
             sendCommand("hello")
+            sendCommand("start")
         } catch (t: Throwable) {
             log("spawn failed: ${t.javaClass.simpleName}: ${t.message}")
             daemon = null
