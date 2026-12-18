@@ -884,7 +884,7 @@ save sanitized output, push + update GitHub + iOSOnAnd with verified claims.
 
 ## Addendum — 2026-12-18 (supersedes snapshot status where they differ)
 
-**Safety rule unchanged (highest priority):** if anything has a chance of bricking the phone or losing data, do not do it — ask and wait for explicit yes. Persistence test: if an action leaves nothing behind after a reboot it is allowed, but still ask first. Never modeset/write DRM/KMS state, never write MTK partitions or `nvram`/`nvdata`/`nvcfg`/`protect1`/`protect2`/`persist`, never reflash/unlock/`adb remount`/repartition/format/wipe `/data`, never overwrite/delete a working component in place. Full wording: `AGENTS.md`. Recorded at the top of `HANDOFF.md` and in `CLAUDE.md`.
+**Safety rule unchanged (highest priority; clarified 2026-12-18):** if anything has a chance of bricking the phone or losing data (files deleted/overwritten/lost on storage), stop immediately and wait for explicit yes. Transient in-memory / active-process state (running processes, RAM) is excluded from "data loss" — the concern is bricking or losing persistent files/data. Persistence test: if an action leaves nothing behind after a reboot it is allowed, but still ask first. Never modeset/write DRM/KMS state, never write MTK partitions or `nvram`/`nvdata`/`nvcfg`/`protect1`/`protect2`/`persist`, never reflash/unlock/`adb remount`/repartition/format/wipe `/data`, never overwrite/delete a working component in place. Full wording: `AGENTS.md`. Recorded at the top of `HANDOFF.md` and in `CLAUDE.md`.
 
 **What changed since the 2026-12-11 snapshot (all verified in repo / CI / phone output):**
 

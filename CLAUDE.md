@@ -7,7 +7,7 @@
 This project ports iOS to the vivo V50 Lite 5G (V2440, Dimensity 6300 / MT6835, Mali-G57 MC2) with a LOCKED bootloader.
 
 ## Non-Negotiable Constraints
-- **Safety rule (highest priority): if anything has a chance of bricking the phone or losing data, do not do it.** "Chance" is enough to stop. Ask and wait for an explicit yes when any risk exists. Persistence test: if an action leaves nothing behind after a reboot it is allowed — but still ask first. Never modeset/write DRM/KMS state, never write MTK partitions or `nvram`/`nvdata`/`nvcfg`/`protect1`/`protect2`/`persist`, never reflash, never unlock, never `adb remount`, never repartition, never format/wipe `/data`, never overwrite/delete a working component in place. Full wording: `AGENTS.md`.
+- **Safety rule (highest priority, clarified 2026-12-18): if anything has a chance of bricking the phone or losing data (files deleted/overwritten/lost on storage), stop immediately** and wait for an explicit yes. Transient in-memory / active-process state (running processes, RAM) is excluded from "data loss". Persistence test: if an action leaves nothing behind after a reboot it is allowed — but still ask first. Never modeset/write DRM/KMS state, never write MTK partitions or `nvram`/`nvdata`/`nvcfg`/`protect1`/`protect2`/`persist`, never reflash, never unlock, never `adb remount`, never repartition, never format/wipe `/data`, never overwrite/delete a working component in place. Full wording: `AGENTS.md`.
 - Bootloader MUST remain locked — no unlocking, no flashing that requires unlock
 - iOS must be launchable from the phone itself (Android app, one-tap)
 - Root setup: DFRoot + KazeSU (KernelSU-based) — verify capabilities, don't replace without approval
