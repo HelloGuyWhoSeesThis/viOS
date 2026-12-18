@@ -10,3 +10,7 @@ app/*/build/
 app/local.properties
 app/launcher/src/main/jniLibs/
 daemon/target/
+
+# keystores never enter git
+*.keystore
+*.jks

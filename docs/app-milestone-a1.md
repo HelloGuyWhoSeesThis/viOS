@@ -141,3 +141,17 @@ Installed from CI artifact run `50381909263` (`9fe01f9`), sha256
 Two things seen on the device and fixed in the next build: the Start button only sent
 `hello` (state stayed `idle`; it now sends `hello` then `start`, so the state reaches
 `running`), and the layout drew under the status bar (`fitsSystemWindows` added).
+
+## Signing (debug builds)
+
+CI signs with a project debug key so builds update in place (`adb install -r` works across
+runs), instead of the runner's throwaway debug key:
+
+- Key: RSA 2048, alias `vios`, `CN=ViOS debug`; stored in repo secrets `VIOS_KEYSTORE_B64`
+  (base64 of the keystore) and `VIOS_KEYSTORE_PASSWORD`.
+- `app/launcher/build.gradle.kts` uses it only when `-Pvios.keystore=...` is passed
+  (plus `-Pvios.keystorePassword` and `-Pvios.keyAlias`); local builds without those
+  properties keep using `~/.android/debug.keystore`.
+- The workflow decodes the secret into `$RUNNER_TEMP` and prints `apksigner verify
+  --print-certs` so the certificate is in the CI log.
+- This is a **debug** key, not a release key; `*.keystore` / `*.jks` are gitignored.

@@ -76,12 +76,31 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
           test -d "$ANDROID_HOME/platforms/android-36"
 
+      - name: Prepare the project debug keystore
+        env:
+          KS_B64: ${{ secrets.VIOS_KEYSTORE_B64 }}
+        run: |
+          set -e
+          if [ -z "${KS_B64:-}" ]; then
+            echo "::warning::VIOS_KEYSTORE_B64 is not set; the APK will use the runner's throwaway debug key and cannot update an installed build."
+            exit 0
+          fi
+          printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/vios-debug.keystore"
+          sha256sum "$RUNNER_TEMP/vios-debug.keystore"
+          echo "VIOS_KEYSTORE=$RUNNER_TEMP/vios-debug.keystore" >> "$GITHUB_ENV"
+
       - name: Build the debug APK
         working-directory: app
+        env:
+          VIOS_KEYSTORE_PASSWORD: ${{ secrets.VIOS_KEYSTORE_PASSWORD }}
         run: |
           set -e
           chmod +x gradlew
-          ./gradlew --no-daemon :launcher:assembleDebug
+          args=()
+          if [ -n "${VIOS_KEYSTORE:-}" ]; then
+            args+=("-Pvios.keystore=$VIOS_KEYSTORE" "-Pvios.keystorePassword=$VIOS_KEYSTORE_PASSWORD" "-Pvios.keyAlias=vios")
+          fi
+          ./gradlew --no-daemon :launcher:assembleDebug "${args[@]}"
 
       - name: Verify the APK carries the daemon
         run: |
@@ -90,6 +109,7 @@ jobs:
           ls -l "$APK"
           unzip -l "$APK" | tee apk-contents.txt
           grep -q 'lib/arm64-v8a/libviosd.so' apk-contents.txt
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | tee apk-certs.txt
           sha256sum "$APK" | tee apk-SHA256SUMS
 
       - name: Upload the APK

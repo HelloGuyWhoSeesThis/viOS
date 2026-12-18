@@ -5,6 +5,13 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Optional project debug keystore, passed by CI as -Pvios.keystore=... so every build is
+// signed with the same key and updates install in place (the runner's own debug key is
+// regenerated per run and cannot update an installed build).
+val viosKeystore = providers.gradleProperty("vios.keystore").orNull
+val viosKeystorePassword = providers.gradleProperty("vios.keystorePassword").orNull
+val viosKeyAlias = providers.gradleProperty("vios.keyAlias").orNull ?: "vios"
+
 android {
     namespace = "com.vios.launcher"
     compileSdk = 36
@@ -25,7 +32,23 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        if (viosKeystore != null) {
+            create("viosDebug") {
+                storeFile = file(viosKeystore)
+                storePassword = viosKeystorePassword
+                keyAlias = viosKeyAlias
+                keyPassword = viosKeystorePassword
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (viosKeystore != null) {
+                signingConfig = signingConfigs.getByName("viosDebug")
+            }
+        }
         release {
             isMinifyEnabled = false
         }
