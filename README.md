@@ -17,7 +17,7 @@ of being flashed as a boot image or run in a software CPU emulator.
 |---|---|---|
 | Android host GLES render + readback on the phone | **works** (test binary only) | [`docs/gles-test-v2440.md`](docs/gles-test-v2440.md) — `OpenGL ES 3.2 v1.r38p1`, `ARM`, `Mali-G57 MC2`, center pixel `[131,58,66,255]` vs background `[26,26,26,255]` |
 | Read-only DRM probe (`diag-readonly`) | **built in CI; blocked on the phone** | [`docs/diag-readonly-v2440.md`](docs/diag-readonly-v2440.md) — `open /dev/dri/card0 O_RDONLY` → `errno=13 EACCES`, no root shell at the time |
-| Android launcher + daemon stub (A1) | **built in CI; not yet run on the phone** | [`docs/app-milestone-a1.md`](docs/app-milestone-a1.md) — Kotlin `com.vios.launcher` + Rust `viosd` on stdio JSON, packaged as `libviosd.so`; 10 host tests + `--self-test` pass, APK listing carries the daemon; unprivileged, loads nothing, no root |
+| Android launcher + daemon stub (A1) | **works on the phone (stub only, unprivileged)** | [`docs/app-milestone-a1.md`](docs/app-milestone-a1.md) — Kotlin `com.vios.launcher` 0.1.0-a1 (arm64-v8a) installed on V2440; Start spawns `libviosd.so` → `daemon: running / stub` (pid, uid, hello/start replies), Ping answered, Stop → `daemon exited (code 0)`, no crash; 10 host tests + `--self-test` pass; loads no XNU, no image, no root |
 | XNU build / `xnuhost` bring-up | not started | — |
 | Display takeover, touch, GPU, Wi-Fi, audio, storage | not started | — |
 | iOS, Metal, CoreAnimation, SpringBoard | not proven | — |
@@ -69,7 +69,8 @@ is required if you use CI.
 - Artifacts: `display-test-aarch64-android`, `gles-test-aarch64-android`,
   `diag-readonly-aarch64-android` (30-day retention)
 - Launcher workflow: [`.github/workflows/build-app-v2440.yml`](.github/workflows/build-app-v2440.yml)
-  — artifact `vios-launcher-a1-debug-apk` (debug-signed, contains `libviosd.so`)
+  — artifact `vios-launcher-a1-debug-apk`, signed with a project debug key (`CN=ViOS debug`)
+  so `adb install -r` updates install in place across CI runs; contains `libviosd.so`
 
 Locally, with Rust and the Android NDK:
 
@@ -107,6 +108,9 @@ The project's hard rules are in [`AGENTS.md`](AGENTS.md). In short:
 
 - The bootloader stays locked. No unlock, no `fastboot flash`/`boot`, no recovery, no
   repartitioning, no `adb remount`.
+- **If anything has a chance of bricking the phone or losing data — files deleted,
+  overwritten or lost on storage — stop immediately and ask first.** Transient in-memory /
+  active-process state is not counted as data loss.
 - Nothing is flashed. Anything that survives a reboot is treated as a data-loss/brick risk
   and is not done.
 - Working components are never replaced in place; new behaviour is tested as a separate
