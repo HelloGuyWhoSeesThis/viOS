@@ -203,7 +203,8 @@ class MainActivity : Activity() {
         }
         val id = nextId.getAndIncrement()
         try {
-            writer.write("{\"id\":$id,\"cmd\":\"$command\"}")
+            val request = JSONObject().put("id", id).put("cmd", command).toString()
+            writer.write(request)
             writer.write("\n")
             writer.flush()
             log("app| $command (#$id)")
@@ -262,6 +263,7 @@ class MainActivity : Activity() {
     }
 
     private fun log(line: String) {
+        if (isDestroyed) return
         logLines.addLast("${clock.format(Date())}  $line")
         while (logLines.size > MAX_LOG_LINES) {
             logLines.removeFirst()

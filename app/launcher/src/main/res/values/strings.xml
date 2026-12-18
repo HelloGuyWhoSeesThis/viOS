@@ -4,7 +4,7 @@
     <string name="subtitle">hosted XNU launcher · milestone A1 (unprivileged stub)</string>
     <string name="status_format">daemon: %1$s\n%2$s</string>
     <string name="start">Start daemon</string>
-    <string name="stop">Stop</string>
+    <string name="stop">Stop daemon</string>
     <string name="ping">Ping (hello)</string>
     <string name="clear">Clear log</string>
 </resources>

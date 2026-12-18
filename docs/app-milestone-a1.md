@@ -44,6 +44,11 @@ Protocol (v1):
 | `{"id":4,"cmd":"status"}` | reply with the same `data` as `hello` |
 | `{"id":5,"cmd":"shutdown"}` | reply, then exit 0 |
 
+The **Stop daemon** button sends `shutdown` (it ends the daemon process, which is what
+stopping means in A1); `stop` is the session-level idle transition, covered by the unit
+tests and `--self-test`, and becomes the button's job once the daemon stays up across
+sessions (A2).
+
 A reply is `{"id":..,"cmd":..,"ok":bool,"state":"idle"|"running","message":"..","data"?}`.
 An event is `{"event":"log","level":"info"|"warn","line":".."}`. Unknown commands get
 `ok:false` and do not exit. EOF on stdin exits 0. Request lines over 64 KiB are drained and dropped without being buffered (so one unterminated line cannot exhaust memory).
