@@ -6,6 +6,8 @@ temporary root only. Approach: OneiOS hosted XNU (`xnuhost`), `session-mode=host
 
 Status of this document: **plan only.** Nothing below is done yet. Each milestone names the
 log line or artifact that would prove it; until that exists, the tracker stays as it is.
+Sources and tracker refreshed 2026-12-18 (see the last section); the original sections are
+kept as written on 2026-12-12/13.
 
 ## What upstream OneiOS actually supports (read 2026-12-12)
 
@@ -210,3 +212,96 @@ return to Android. Anything short of that is not "iOS boots".
 
 M0. It needs root active for one read-only pass. Nothing is written to the phone, nothing
 survives a reboot.
+
+## Source and tracker refresh (2026-12-18)
+
+Read-only refresh; no new phone writes, no builds, no tracker writes. Local copies updated:
+`.claude/skills/iosonand-tracker/SKILL.md` (17,201 bytes, sha256
+`8777f02015df33903c955a54118b77c77bb8fad0495f7dad9b15513655156ba2`) and
+`~/.local/share/iosonand/cli.mjs` (82,268 bytes, sha256
+`01bd473578a354824cecc6e137054adce4eec01860c5f15bf53d95d8d769e56c`).
+
+### Tracker (hackios.appaiproxy.com)
+
+- `status-get --device vivo-v50-lite-5g`: gles, gpu, touch all `in-progress` (gles/gpu details
+  dated 2026-12-18: vendor GLES 3.2 verified on host, first boot plan `gpu=2d`, no iOS frame).
+- `porting --codename V2440`: 0 records. `references --chip MT6835`: only `vivo-v50-lite-5g` and
+  `xiaoxin-pad-12-1-2025` (Lenovo tablet, same chip; no port record).
+- `gpu-get`: chip `Mali-G57 MC2`, family `Mali Valhall (JM)`, `gpu_driver: Panfrost` (chip-table
+  label, not present on V2440), no accel record, no GPU issues. `components mali|panfrost` empty.
+- `gpu-issues`: no V2440/vivo/G57 issue. Closest MediaTek entries: #40 `poco-x8-pro` black UI
+  before GPU compositing (Mali-G720 Panthor not initialized, open, 2026-12-17); `vivo-v27-5g`
+  small glyph striping (open, VirtIO-GPU Venus). Counts: black-ui 8 (4 open, 3 fixed,
+  1 workaround), white-widgets 2 (both fixed), gpu-fault 1 open, artifacts 13 (4 open), slow 9
+  (6 open), crash 5 (1 open), other 2 fixed, out-of-memory 0.
+- `references --gpu "Mali-G57 MC2"` lists 11 devices. Useful prior art:
+  - `a22-5g` (Galaxy A22 5G, Dimensity 700 MT6833, Mali-G57 MC2): custom XNU kernel with an
+    in-kernel Mali-G57 driver + Mesa Panfrost; GLES about 60 fps in normal use, Metal
+    experimental 18-28 fps; launchd/backboardd/SpringBoard boot with Android kept. Not hosted
+    and needs a custom kernel/boot path (not usable under V2440's locked bootloader).
+  - `redmi-note-11-pro` (`viva`, Helio G96 MT6781, Mali-G57 MC2): `Nik300/viva-gpu` (Mesa 26.2.6
+    Gallium Panfrost + AIR->NIR/Valhall compiler; `VivaGPUAccelerator` kernel driver on
+    `ios-viva`) renders the whole UI at ~37 fps on a heavy home-screen swipe; custom XNU.
+  - `realme-8i` (MT6781, Mali-G57 MC2): Open Mapple (Panfrost + `mapple_gpu_mali` +
+    `MappleGPU` kernel driver), bare-metal XNU, iOS 18.7.10 WIP.
+  - `moto-g31` (Helio G85, Mali-G52 MC2), `pixel-6a`, `pixel-7-pro`, `pixel-9-pro`, `note8`,
+    `s20`, `s21-ultra-5g`, `s21-plus`, `redmi-note-9`, `a51`: Panfrost/Panthor/PanVK routes on
+    custom XNU/iKernel kernels, mostly not hosted or not on a locked bootloader.
+  - `vivo-v27-5g` (Dimensity 7200 MT6886, Mali-G610 MC4): **FuniOS** (`QLEDAndroid/FuniOS`, a
+    fork of OneiOS; HEAD `72486b5e`, 2026-12-15) is the closest hosted, locked-bootloader
+    reference. It runs iOS 27.0.1 in `session-mode=takeover` with temporary root (ReSukiSU), no
+    KVM, no partition flashes, on Android 15/FuntouchOS 15. Boot, touch, haptics, audio,
+    Wi-Fi/Safari and VP9 decode work; UI is capped at ~7-10 fps under load by non-KVM hosted
+    overhead. GPU is `virtio-gpu` Venus (`runtime/xnuhost/src/gpu3d_venus.rs`), which dlopens the
+    vendor `/system/lib64/libvulkan.so` (Vulkan 1.3 on G610), imports dma-bufs through
+    `VK_EXT_external_memory_dma_buf` + `VK_KHR_external_fence_fd`, and uses `/dev/dma_heap/system`.
+    It also uses `oneios-display` AHB, profile `profiles/host-vivo-v27-mt6886.toml`, and sysfs
+    paths for vivo touch/thermal/battery/audio/camera plus documented non-KVM findings.
+- New skill guidance adds categorized `repo-lineage` (`--kernel/--boot/--gpu/--drivers/--app/
+  --tools/--reference`) and device metadata hygiene. We are maintainer (not admin) of
+  `vivo-v50-lite-5g` and both viOS repos. Device metadata still has `family=unknown`,
+  `base=other`, and `main_repo`/`main_fork_id` pointing at the pre-rename fork
+  `hamzaphone34861-ship-it/viOS` / 778 (admin-only fields; 778 delete still pending admin).
+  Proposed writes wait for the user's yes (`updates: ask`).
+
+### Upstream OneiOS and iOSPlus10
+
+- `akshaynexus/OneiOS` HEAD `dbc9655bc15f` (2026-12-18), latest release **OneiOS runtime 0.1.96,
+  OneOS 0.5.197** (tag `v0.1.96`; assets runtime 0.1.96 arm64, oneios-tool 0.1.96 android-arm64,
+  OneOS APK 0.5.197). Highlights: Galaxy S25 Gunyah engine selection/preflight; faster release
+  builds; hosted kernel pins unchanged (24A446/24B156); no automated suites or phone boots
+  claimed for this release.
+- Our fork `HelloGuyWhoSeesThis/OneiOS` stays pinned at `4e84f122` (2026-12-13, gate commit).
+  Upstream is 559 commits ahead of the fork base `645671bc` (300 files in the API compare). Most
+  changes are flagship/iKernel/native-VM/iOS 27.3/Adreno work. No MediaTek or Mali host row was
+  added upstream; upstream still has no `/dev/mali0` 3D host path.
+- Hosted-general changes in `docs/booter.md` / the hosted README: `session-mode=takeover` is now
+  accepted on any phone with an "untested" warning (2026-12-18) and `--host-info` reports it;
+  identity profile options (`identity-serial`, etc.); non-PAC emulation; 4096-byte boot-args on
+  hosted kernels with patch 0130; hosted patches through 0130 (0127 data-vfs-protection, 0128
+  display-relbuf-info + AppleKeyStore, 0129 container map/dataprotect, 0130 boot-line-4096).
+  None changes the V2440 first-boot recipe (`session-mode=hosted`, `gpu=2d`,
+  `hw-backend=treble`). Rebase onto 0.1.96 is an option for M2/M4, not required now; re-run the
+  M1 gate if the fork moves.
+- New upstream `docs/port-handoff/*` and `docs/port-handoff/small-ports.md` are iKernel-focused;
+  `docs/references.md` still lists Panfrost-on-Darwin / a Mali XNU driver as read-only ideas only.
+- `akshaynexus/iOSPlus10` HEAD unchanged at `146e8894` (2026-10-28). Its bootlog/panic/USB docs
+  (0367 bootlog on userdata, 0360 panic over USB, USB network) remain NEGRONI/NE2211-specific
+  references; do not copy partition layouts (they write userdata and are not for V2440).
+
+### Effect on this plan
+
+- M1/M2 stay as written on the pinned fork. Track upstream 0.1.96 as a later rebase candidate;
+  do not bump the pin without re-running the gate.
+- M0/M3 add read-only probes for the V27-style route: `/system/lib64/libvulkan.so`, the vendor
+  Vulkan HAL/ICD, its Vulkan API version/extensions (`VK_EXT_external_memory_dma_buf`,
+  `VK_KHR_external_fence_fd`), `/dev/dma_heap/system` and dma-buf import support. If present,
+  port FuniOS's `gpu3d_venus` host backend or compare it with the vendor GLES readback route.
+- M6 GPU candidates: (a) vendor GLES 3.2 host renderer with readback (verified on host),
+  (b) `virglrenderer` on vendor GLES with guest Mesa `virgl`, (c) `virtio-gpu` Venus through the
+  vendor Vulkan driver (proven on FuniOS V27/G610), (d) Metal via `metal2vulkan` on vendor Vulkan
+  if exposed. Panfrost/custom XNU kernel drivers (VivaGPUAccelerator, a22-5g in-kernel Mali,
+  MappleGPU) require a custom kernel/boot path, which the locked V2440 bootloader rules out.
+- The tracker's `gpu_driver: Panfrost` label is wrong for V2440; do not record a `gpu-set` accel
+  record until an actual GPU path is measured on the phone. Proposed tracker edits stay pending
+  user approval.
