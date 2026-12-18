@@ -1,0 +1,100 @@
+# App milestone A1 — Kotlin launcher + unprivileged daemon stub
+
+Status: **built in CI** (workflow [`build-app-v2440.yml`](../.github/workflows/build-app-v2440.yml)).
+Not yet installed or run on the phone.
+
+## What A1 is
+
+The first Android deliverable on the way to the app:
+
+| Piece | Path | What it does |
+|---|---|---|
+| Launcher UI | `app/launcher/src/main/kotlin/com/vios/launcher/MainActivity.kt` | one screen: device facts, daemon state, Start / Stop / Ping / Clear, timestamped log |
+| Android project | `app/` (`settings.gradle.kts`, `gradle.properties`, wrapper 8.13, AGP 8.13.2, Kotlin 2.1.21) | builds `com.vios.launcher` (`launcher-debug.apk`) with compileSdk/targetSdk 36, minSdk 29 |
+| Daemon | `daemon/` (`viosd` 0.1.0, Rust, MIT crates `serde`/`serde_json`) | JSON-lines state machine on stdin/stdout |
+| Packaging | `libviosd.so` in `jniLibs/arm64-v8a/` | CI renames the cross-compiled `viosd` to `libviosd.so` so AGP packages it; `useLegacyPackaging` extracts it to `nativeLibraryDir` as a real executable |
+
+A1 is a **stub**. It loads no kernel, no image set, no device node, writes no file and
+asks for no root. "Start" moves a state word from `idle` to `running` and says so.
+
+## Channel: stdio JSON lines
+
+The app spawns `libviosd.so --stdio` from its `nativeLibraryDir` (no root, same uid as
+the app) and writes one JSON object per line to the child's stdin; the daemon writes one
+JSON object per line to stdout (stderr is merged in, and non-JSON lines are shown as
+plain `daemon| ...` in the log).
+
+Why pipes and not a socket:
+
+- **No permissions.** No `INTERNET` for a loopback port, no shared path to traverse.
+- **Parent-death.** When the app dies the pipe closes, the daemon sees EOF and exits.
+  There is no orphan to track down.
+- **SELinux is unproven either way.** Whether the daemon's future `u:r:ksu:s0` domain can
+  open `/dev/dri/card0`, `/dev/mali0` or evdev is not tested yet; a socket between two
+  untrusted domains would just add a second unknown. `su -c` keeps stdin/stdout as the
+  channel, so A2 changes the spawn, not the protocol.
+
+Protocol (v1):
+
+| App -> daemon | Daemon -> app |
+|---|---|
+| `{"id":1,"cmd":"hello"}` | reply with `data`: name, version, protocol, pid, uid, root, arch, stub, state, ios_data_dir, ios_data_image |
+| `{"id":2,"cmd":"start"}` | `log` events (`starting`, `stub - no XNU ...`, iOS data read-only check, `state=running`) then reply `state=running` |
+| `{"id":3,"cmd":"stop"}` | `log` event, reply `state=idle` |
+| `{"id":4,"cmd":"status"}` | reply with the same `data` as `hello` |
+| `{"id":5,"cmd":"shutdown"}` | reply, then exit 0 |
+
+A reply is `{"id":..,"cmd":..,"ok":bool,"state":"idle"|"running","message":"..","data"?}`.
+An event is `{"event":"log","level":"info"|"warn","line":".."}`. Unknown commands get
+`ok:false` and do not exit. EOF on stdin exits 0. Request lines over 64 KiB are refused.
+
+## What it proves, and what it does not
+
+Proved by CI on every push to this path:
+
+- `cargo test` (7 protocol/state tests) and `viosd --self-test` pass on the host.
+- `viosd` cross-compiles for `aarch64-linux-android` (API 29 linker).
+- The debug APK builds and contains `lib/arm64-v8a/libviosd.so` (the workflow checks
+  the APK listing).
+
+**Not proved yet** (needs the phone, after the owner agrees to install the APK):
+
+- that the app installs and opens on V2440;
+- that the app's uid may `exec` the extracted `libviosd.so` from `nativeLibraryDir`
+  (standard Android behavior for packaged native code, but nothing here has run it);
+- anything about root, SELinux domains, devices, XNU, iOS or graphics.
+
+The daemon's facts are read-only and honest about failure: `/data/iOS_data` is reported
+"absent or not readable" when the `stat` fails, because a denied stat is not proof of
+absence.
+
+## Safety
+
+- No permission is declared in the manifest (besides the launcher intent).
+- No root, no `su`, no device node, no `/data` write, no network, no bootloader/partition
+  access.
+- Installing the APK is persistent (it survives a reboot) and is the user's decision; it
+  installs as an ordinary user app and is removed by uninstalling it.
+
+## Build
+
+CI: run **Build ViOS launcher (V2440)**; download `vios-launcher-a1-debug-apk`.
+
+Locally (needs Android SDK 36, JDK 17, and Rust only if the daemon should be inside):
+
+```sh
+cd daemon && cargo test && cargo run -- --self-test
+cargo build --release --target aarch64-linux-android   # NDK linker env vars as in the workflow
+cp target/aarch64-linux-android/release/viosd ../app/launcher/src/main/jniLibs/arm64-v8a/libviosd.so
+cd ../app && ./gradlew :launcher:assembleDebug
+```
+
+Without the `cp`, the APK still builds; Start then logs `daemon missing` and points at
+the CI build.
+
+## Next (A2)
+
+- Install the A1 APK (owner's yes) and read the log: does `hello` echo back pid/uid, does
+  `start`/`stop` flip the state, does `shutdown` exit cleanly.
+- Then the first privileged step, still a stub: start the same daemon through KazeSU
+  (`su -c`) and report the uid/context it actually gets, read-only.

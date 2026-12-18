@@ -1,0 +1,16 @@
+[package]
+name = "viosd"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "GPL-3.0-or-later"
+description = "ViOS daemon: stdio JSON control channel for the ViOS launcher (milestone A1, unprivileged stub)"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+panic = "abort"
+strip = true

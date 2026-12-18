@@ -2,3 +2,11 @@
 .env.*
 cli.mjs
 TRACKER_QUEUE.md
+
+# app + daemon build output
+app/.gradle/
+app/build/
+app/*/build/
+app/local.properties
+app/launcher/src/main/jniLibs/
+daemon/target/
