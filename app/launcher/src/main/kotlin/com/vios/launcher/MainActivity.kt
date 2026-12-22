@@ -1,6 +1,9 @@
 package com.vios.launcher
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -10,6 +13,7 @@ import android.system.OsConstants
 import android.widget.Button
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONObject
 import java.io.BufferedWriter
 import java.io.File
@@ -21,15 +25,15 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * ViOS launcher, milestone A2.
+ * ViOS launcher, milestone A3.
  *
  * The app spawns `libviosd.so` (the Rust daemon, packaged in jniLibs), speaks newline
  * delimited JSON with it over the child's stdin/stdout and shows what comes back.
  *
  * A2 requests the daemon through KazeSU and reports its actual UID and SELinux context.
  * If KazeSU/su is unavailable or exits without a handshake, the launcher falls back to
- * spawning the daemon unprivileged (the A1 behavior) and says so. The stub still loads
- * nothing and writes no file.
+ * spawning the daemon unprivileged (the A1 behavior) and says so. A3 adds the read-only
+ * probe command button and log copy; the stub still loads nothing and writes no file.
  */
 class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
@@ -44,6 +48,8 @@ class MainActivity : Activity() {
     private lateinit var startButton: Button
     private lateinit var stopButton: Button
     private lateinit var pingButton: Button
+    private lateinit var probeButton: Button
+    private lateinit var copyButton: Button
     private lateinit var clearButton: Button
 
     @Volatile private var daemon: Process? = null
@@ -62,16 +68,20 @@ class MainActivity : Activity() {
         startButton = findViewById(R.id.start)
         stopButton = findViewById(R.id.stop)
         pingButton = findViewById(R.id.ping)
+        probeButton = findViewById(R.id.probe)
+        copyButton = findViewById(R.id.copy)
         clearButton = findViewById(R.id.clear)
 
         factsView.text = deviceFacts()
         setState("not running", "press Start")
-        log("ViOS launcher, milestone A2")
+        log("ViOS launcher, milestone A3")
         log("stub: no XNU, no image set, no device access, nothing flashed")
 
         startButton.setOnClickListener { startDaemon() }
         stopButton.setOnClickListener { stopDaemon() }
         pingButton.setOnClickListener { sendCommand("hello") }
+        probeButton.setOnClickListener { sendCommand("probe") }
+        copyButton.setOnClickListener { copyLog() }
         clearButton.setOnClickListener {
             logLines.clear()
             renderLog()
@@ -303,8 +313,18 @@ class MainActivity : Activity() {
             appendLine("abi       $abi")
             appendLine("page      $pageSize bytes")
             appendLine("iOS data  $ios")
-            append("launcher  ${BuildConfig.VERSION_NAME} (A2)")
+            append("launcher  ${BuildConfig.VERSION_NAME} (A3)")
         }
+    }
+
+    private fun copyLog() {
+        if (logLines.isEmpty()) {
+            Toast.makeText(this, "log is empty", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("ViOS log", logLines.joinToString("\n")))
+        Toast.makeText(this, "log copied", Toast.LENGTH_SHORT).show()
     }
 
     private fun setState(state: String, detail: String) {

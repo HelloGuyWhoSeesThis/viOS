@@ -1,13 +1,13 @@
 name: Build ViOS launcher (V2440)
 
-# Milestone A1: the Kotlin launcher plus the Rust daemon (`viosd`), packaged together.
+# Milestone A3: the Kotlin launcher plus the Rust daemon (`viosd`), packaged together.
 #
 #   viosd             cross-compiled for aarch64-linux-android, installed as
 #                     app/launcher/src/main/jniLibs/arm64-v8a/libviosd.so
 #   launcher-debug.apk the debug APK carrying it
 #
-# A1 is unprivileged and a stub: the daemon loads nothing, opens no device node, writes
-# no file and asks for no root. The APK is signed with the runner's throwaway debug key.
+# A3 is a read-only stub: probe only stats/reads fixed paths, opening no device node
+# and writing no file. The APK is signed with the runner's throwaway debug key.
 
 on:
   workflow_dispatch:
@@ -115,7 +115,7 @@ jobs:
       - name: Upload the APK
         uses: actions/upload-artifact@v4
         with:
-          name: vios-launcher-a1-debug-apk
+          name: vios-launcher-a3-debug-apk
           path: |
             app/launcher/build/outputs/apk/debug/launcher-debug.apk
             apk-SHA256SUMS
