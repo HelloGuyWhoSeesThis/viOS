@@ -56,6 +56,10 @@ Set-Location E:\ViOS\app
   `probe_reports_read_only_inventory`, `probe_does_not_change_state`, and
   `probe_command_is_case_and_space_insensitive`.
 - Android: `:launcher:assembleDebug --offline` -> `BUILD SUCCESSFUL`.
+- GitHub Actions `Build ViOS launcher (V2440)` run **`51151713938`** (commit `a12331f`) is
+  **green**: host cargo tests, aarch64 `viosd` cross-compile, APK build with the project
+  debug key, APK contains `lib/arm64-v8a/libviosd.so`, artifact uploaded as
+  `vios-launcher-a3-debug-apk`.
 - These are host/CI checks only; they do not prove any behavior on the V2440.
 
 ## On-device verification still needed (owner's yes for APK install)
