@@ -12,7 +12,10 @@
 - **Hardware inventory panel**: a dedicated monospace block below the status line renders
   the key hardware facts straight from the probe reply's structured `data` object
   (battery, backlight, thermal/VINTF counts, the primary touchscreen, GPU/IPC presence).
-  Absent values show `?` rather than a false `0`.
+  Absent values show `?` rather than a false `0`. The "primary touchscreen" is chosen as
+  the input node with the most multitouch slots (a fingerprint/proximity sensor tops out
+  at 1; the real panel is 10), so on this device it correctly reports `event4 vivo_ts
+  10799x23999 slots=10` rather than the `vivo_ts_fp` fingerprint node.
 - **Thread-safety hardening**: the daemon reader thread feeds every UI write through the
   main-looper handler; the log ring (`ArrayDeque`) and the shared `SimpleDateFormat` are now
   guarded by a lock, and all view mutations are posted to the UI thread. This removes the

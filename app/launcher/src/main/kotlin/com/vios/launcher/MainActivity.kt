@@ -349,18 +349,33 @@ class MainActivity : Activity() {
     private fun parseInventory(data: JSONObject): Inventory {
         val present = data.optJSONObject("present")
 
-        // The primary touchscreen: prefer a direct device with the largest surface.
+        // The primary touchscreen is the node with the most multitouch slots; a fingerprint
+        // or proximity sensor tops out at one. Ties fall back to surface area, then a
+        // device that self-reports `direct`. (None self-report `direct` on this device — the
+        // ioctl reads 0 even though /proc/bus shows PROP=2 — so slots is the reliable signal.)
         val caps = data.optJSONArray("input_caps")
         var best: JSONObject? = null
-        var bestScore = -1L
+        var bestSlots = -1L
+        var bestArea = -1L
+        var bestDirect = false
         if (caps != null) {
             for (i in 0 until caps.length()) {
                 val c = caps.optJSONObject(i) ?: continue
+                val slots = c.optLong("slots", 1L)
                 val area = c.optLong("x_max") * c.optLong("y_max")
-                val score = if (c.optBoolean("direct")) area + Long.MAX_VALUE / 4 else area
-                if (score > bestScore) {
-                    bestScore = score
+                val direct = c.optBoolean("direct", false)
+                val better = when {
+                    slots > bestSlots -> true
+                    slots < bestSlots -> false
+                    area > bestArea -> true
+                    area < bestArea -> false
+                    else -> direct && !bestDirect
+                }
+                if (better || best == null) {
                     best = c
+                    bestSlots = slots
+                    bestArea = area
+                    bestDirect = direct
                 }
             }
         }
