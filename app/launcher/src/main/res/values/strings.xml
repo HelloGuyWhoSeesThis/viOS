@@ -10,4 +10,5 @@
     <string name="probe">Probe (read-only)</string>
     <string name="copy_log">Copy log</string>
     <string name="clear">Clear log</string>
+    <string name="inventory_placeholder">hardware inventory: not probed yet (start daemon)</string>
 </resources>

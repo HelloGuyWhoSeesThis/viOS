@@ -46,10 +46,14 @@ class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private val clock = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
     private val nextId = AtomicInteger(1)
+
+    /** Log ring, written from the daemon reader thread and read by the UI thread: guard with `logLock`. */
     private val logLines = ArrayDeque<String>()
+    private val logLock = Any()
 
     private lateinit var factsView: TextView
     private lateinit var statusView: TextView
+    private lateinit var inventoryView: TextView
     private lateinit var logView: TextView
     private lateinit var logScroll: ScrollView
     private lateinit var startButton: Button
@@ -74,12 +78,35 @@ class MainActivity : Activity() {
     private var lastProbeAt: String? = null
     private var lastState = ""
 
+    // Hardware inventory from the last probe reply, shown in its own panel.
+    private var inventory: Inventory? = null
+
+    /**
+     * Key fields of the daemon's `probe` reply (`data` object, protocol 5). Everything here
+     * comes straight from the JSON payload, so the panel cannot drift from what the daemon
+     * actually read; absent values stay null/"?" rather than 0.
+     */
+    private data class Inventory(
+        val kernel: String?,
+        val batteryPercent: String?,
+        val batteryStatus: String?,
+        val backlightCur: String?,
+        val backlightMax: String?,
+        val thermalZones: String?,
+        val vintfManifests: String?,
+        val inputNodes: Int,
+        val touch: String?,
+        val gpu: String?,
+        val ipc: String?
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         factsView = findViewById(R.id.facts)
         statusView = findViewById(R.id.status)
+        inventoryView = findViewById(R.id.inventory)
         logView = findViewById(R.id.log)
         logScroll = findViewById(R.id.log_scroll)
         startButton = findViewById(R.id.start)
@@ -102,7 +129,7 @@ class MainActivity : Activity() {
         probeButton.setOnClickListener { sendCommand("probe") }
         copyButton.setOnClickListener { copyLog() }
         clearButton.setOnClickListener {
-            logLines.clear()
+            synchronized(logLock) { logLines.clear() }
             renderLog()
         }
     }
@@ -155,6 +182,8 @@ class MainActivity : Activity() {
         knownRooted = false
         knownContext = null
         lastProbeAt = null
+        inventory = null
+        showInventory(null)
         lastState = ""
         try {
             val command = "exec ${shellQuote(binary.absolutePath)} --stdio"
@@ -223,6 +252,10 @@ class MainActivity : Activity() {
             if (wasCurrent && viaSu && !handshakeSeen && !suppressFallback && !isDestroyed) {
                 startUnprivilegedFallback(binary)
             } else {
+                if (wasCurrent) {
+                    inventory = null
+                    showInventory(null)
+                }
                 setState("not running", if (code == 0) "stopped" else "exited")
             }
         }
@@ -278,8 +311,10 @@ class MainActivity : Activity() {
                 knownRooted = rooted
             }
         }
-        if (cmd == "probe" && ok) {
+        if (cmd == "probe" && ok && data != null) {
             lastProbeAt = clock.format(Date())
+            inventory = parseInventory(data)
+            showInventory(inventory)
         }
         if (state.isNotEmpty()) {
             setState(state, describe())
@@ -303,7 +338,99 @@ class MainActivity : Activity() {
         val pid = knownPid?.let { "pid $it, " } ?: ""
         val root = if (knownRooted) "root" else "unprivileged"
         val probed = lastProbeAt?.let { ", probed $it" } ?: ""
+
         return "${pid}uid=$uid context=$context, $root, stub$probed"
+    }
+
+    /**
+     * Build the inventory from the probe reply's structured `data` object. Nothing is guessed:
+     * a key the daemon could not read stays null and renders as `?`.
+     */
+    private fun parseInventory(data: JSONObject): Inventory {
+        val present = data.optJSONObject("present")
+
+        // The primary touchscreen: prefer a direct device with the largest surface.
+        val caps = data.optJSONArray("input_caps")
+        var best: JSONObject? = null
+        var bestScore = -1L
+        if (caps != null) {
+            for (i in 0 until caps.length()) {
+                val c = caps.optJSONObject(i) ?: continue
+                val area = c.optLong("x_max") * c.optLong("y_max")
+                val score = if (c.optBoolean("direct")) area + Long.MAX_VALUE / 4 else area
+                if (score > bestScore) {
+                    bestScore = score
+                    best = c
+                }
+            }
+        }
+        val touch = best?.let {
+            val size = "${it.opt("x_max") ?: "?"}x${it.opt("y_max") ?: "?"}"
+            val slots = if (it.isNull("slots")) "?" else it.opt("slots")
+            val direct = if (it.optBoolean("direct")) " direct" else ""
+            "${it.optString("event")} ${it.optString("name")} $size slots=$slots$direct"
+        }
+
+        fun flag(key: String): String? =
+            present?.let { if (it.isNull(key)) "?" else if (it.optBoolean(key)) "yes" else "no" }
+
+        return Inventory(
+            kernel = str(data, "kernel_release"),
+            batteryPercent = str(data, "battery_capacity"),
+            batteryStatus = str(data, "battery_status"),
+            backlightCur = str(data, "backlight_brightness"),
+            backlightMax = str(data, "backlight_max"),
+            thermalZones = str(data, "thermal_zones"),
+            vintfManifests = str(data, "vintf_manifests"),
+            inputNodes = data.optJSONArray("input_nodes")?.length() ?: 0,
+            touch = touch,
+            gpu = listOfNotNull(
+                flag("mali0")?.let { "mali0 $it" },
+                flag("dri_card0")?.let { "card0 $it" },
+                flag("libvulkan")?.let { "vulkan $it" },
+                flag("libGLESv2")?.let { "gles $it" }
+            ).takeIf { it.isNotEmpty() }?.joinToString("  "),
+            ipc = listOfNotNull(
+                flag("binder")?.let { "binder $it" },
+                flag("hwbinder")?.let { "hwbinder $it" },
+                flag("ashmem")?.let { "ashmem $it" },
+                flag("udmabuf")?.let { "udmabuf $it" }
+            ).takeIf { it.isNotEmpty() }?.joinToString("  ")
+        )
+    }
+
+    /** Render the hardware inventory panel (cleared when there is no probe yet). */
+    private fun showInventory(inv: Inventory?) {
+        if (inv == null) {
+            inventoryView.text = getString(R.string.inventory_placeholder)
+            return
+        }
+        val lines = listOfNotNull(
+            listOfNotNull(
+                inv.kernel?.let { "kernel $it" },
+                knownUid?.let { "uid $it" }
+            ).joinToString("  "),
+            listOfNotNull(
+                inv.batteryPercent?.let { "battery $it%${inv.batteryStatus?.let { s -> " $s" } ?: ""}" },
+                if (inv.backlightMax != null) "bl ${inv.backlightCur ?: "?"}/${inv.backlightMax}" else null
+            ).joinToString("  "),
+            listOfNotNull(
+                inv.thermalZones?.let { "thermal $it zones" },
+                inv.vintfManifests?.let { "vintf $it" }
+            ).joinToString("  "),
+            inv.touch?.let { "touch $it  (${inv.inputNodes} event nodes)" },
+            inv.gpu,
+            inv.ipc
+        ).filter { it.isNotEmpty() && it != "  " }
+        inventoryView.text = lines.joinToString("\n")
+    }
+
+    /** Probe string/number field as text, or null when the daemon could not read it. */
+    private fun str(data: JSONObject, key: String): String? {
+        val value = data.opt(key)
+        if (value == null || value == JSONObject.NULL) return null
+        val text = value.toString()
+        return text.takeIf { it.isNotEmpty() && it != "?" }
     }
 
     private fun field(data: JSONObject, key: String): String {
@@ -338,6 +465,8 @@ class MainActivity : Activity() {
         suppressFallback = true
         autoProbeRequested = false
         lastProbeAt = null
+        inventory = null
+        showInventory(null)
         val process = daemon
         if (process == null || !process.isAlive) {
             log("daemon not running")
@@ -382,32 +511,45 @@ class MainActivity : Activity() {
     }
 
     private fun copyLog() {
-        if (logLines.isEmpty()) {
+        val text = synchronized(logLock) { logLines.joinToString("\n") }
+        if (text.isEmpty()) {
             Toast.makeText(this, "log is empty", Toast.LENGTH_SHORT).show()
             return
         }
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("ViOS log", logLines.joinToString("\n")))
+        clipboard.setPrimaryClip(ClipData.newPlainText("ViOS log", text))
         Toast.makeText(this, "log copied", Toast.LENGTH_SHORT).show()
     }
 
     private fun setState(state: String, detail: String) {
         lastState = state
-        statusView.text = getString(R.string.status_format, state, detail)
+        postUi { statusView.text = getString(R.string.status_format, state, detail) }
+    }
+
+    /** View updates come from the daemon reader thread too; always land them on the UI thread. */
+    private fun postUi(block: () -> Unit) {
+        runOnUiThread {
+            if (!isDestroyed) block()
+        }
     }
 
     private fun log(line: String) {
-        if (isDestroyed) return
-        logLines.addLast("${clock.format(Date())}  $line")
-        while (logLines.size > MAX_LOG_LINES) {
-            logLines.removeFirst()
+        val stamp = synchronized(clock) { clock.format(Date()) }
+        val snapshot = synchronized(logLock) {
+            logLines.addLast("$stamp  $line")
+            while (logLines.size > MAX_LOG_LINES) {
+                logLines.removeFirst()
+            }
+            logLines.toList()
         }
-        renderLog()
+        renderLog(snapshot)
     }
 
-    private fun renderLog() {
-        logView.text = logLines.joinToString("\n")
-        logScroll.post { logScroll.fullScroll(ScrollView.FOCUS_DOWN) }
+    private fun renderLog(snapshot: List<String> = synchronized(logLock) { logLines.toList() }) {
+        postUi {
+            logView.text = snapshot.joinToString("\n")
+            logScroll.post { logScroll.fullScroll(ScrollView.FOCUS_DOWN) }
+        }
     }
 
     private companion object {
