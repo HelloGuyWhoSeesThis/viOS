@@ -1,8 +1,9 @@
 # A4 Probe Protocol — Read-Only Inventory (protocol 4)
 
-**Status:** A3 protocol 3 probe verified on the V2440 (unprivileged and rooted). A4 extends
-the probe with input devices, binder/ashmem/config presence and backlight max; A4 is tested
-on the host/CI and is **pending on-device verification**.
+**Status:** A3 protocol 3 probe and A4 protocol 4 probe are both verified on the V2440
+(unprivileged for A3; rooted for A4). A4 extends the probe with input devices,
+binder/ashmem/config presence and backlight max; A4 was captured on the phone from CI run
+`51396246785` (see the on-device section at the end).
 
 ---
 
@@ -248,7 +249,36 @@ Tests included (A4):
   quotes, no unescaping.
 
 **Result (host, 2026-12-23):** 16 tests pass (13 lib + 3 main), 0 failed;
-`viosd --self-test` PASS. **On-device A4 probe is pending** until the A4 APK is installed.
+`viosd --self-test` PASS. **On-device A4 probe verified** on the V2440 (see below).
+
+---
+
+## On-device A4 probe output (protocol 4, captured 2026-12-23)
+
+Rooted daemon in the A4 APK (`0.3.0-a4`, versionCode 4, CI run `51396246785`,
+`pid 25547`, `uid=0`, `context=u:r:ksu:s0`), log view:
+
+```
+probe: read-only inventory (no device nodes opened, nothing written)
+probe: uid=0 selinux=u:r:ksu:s0 kernel=5.15.197-android13-8-00025-g1d041f251b70-ab15471564
+probe: mali0=yes card0=yes renderD128=no dma_heap_system=yes udmabuf=no
+probe: dma_heap=[mtk_2d_fr_region,mtk_2d_fr_region-aligned,mtk_mm,mtk_mm-uncached,mtk_prot_page-uncached,mtk_prot_region,mtk_prot_region-aligned,mtk_svp_page-uncached,mtk_svp_region,mtk_svp_region-aligned,mtk_tui_region,mtk_tui_region-aligned,mtk_wfd_page-uncached,mtk_wfd_region,mtk_wfd_region-aligned,system,system-uncached] vulkan_icd=[] vulkan_hal=[/vendor/lib64/hw/vulkan.mali.so]
+probe: libvulkan=yes vendor_libvulkan=no libGLESv2=yes ios_data_dir=yes ios_data_image=no
+probe: input_nodes=[event0,event1,event2,event3,event4,event5,event6,event7] input_devices=[mtk-kpd=event0;mtk-pmic-keys=event1;mt6835-mt6377 Headset Jack=event2;vivo_ts_fp=event3;vivo_ts=event4;algo-prox=event5;goodixfp=event6;vivo_fp=event7]
+probe: binder=yes hwbinder=yes vndbinder=yes ashmem=yes proc_config_gz=yes backlight_max=3515
+reply| probe: probe complete (read-only; nothing opened, nothing written)
+```
+
+The direct `libviosd.so --stdio` JSON capture (artifact
+`artifacts/a4-direct-protocol4-output.txt`) matches the schema above, including 13
+`present` booleans, 8 `input_devices` objects in file order, `backlight_max: "3515"`,
+`unprivileged_userfaultfd: "0"`, `kernel_release`, and `read_only: true`.
+
+**Known residue (A2):** the exact JSON has
+`"selinux_context":"u:r:ksu:s0\u0000"` — `/proc/self/attr/current` includes a trailing
+NUL and 0.2.0 only trims whitespace. The UI hides it, but JSON consumers see the NUL.
+The next daemon revision should trim NUL bytes (and add a test asserting no NUL is
+serialized).
 
 ---
 

@@ -340,9 +340,11 @@ explicit owner approval first.
 
 - A3 (`0.2.0-a3`, protocol 3, CI run `51151713938`) is installed and verified on the V2440
   in both unprivileged fallback and rooted KazeSU modes (`docs/app-milestone-a3.md`).
-- A4 (`0.3.0-a4`, versionCode 4, daemon `0.2.0` protocol 4) is implemented with 16 host
-  tests + Gradle build passing; it fixes the probe-reply pid display bug, adds a Status
-  button, and extends the read-only probe with input devices/binder/ashmem/backlight max
-  (`docs/app-milestone-a4.md`, `docs/probe-protocol.md`). CI/APK install pending.
+- A4 (`0.3.0-a4`, versionCode 4, daemon `0.2.0` protocol 4, CI run `51396246785`) is
+  installed and verified on the V2440 rooted: fixes the probe-reply pid display bug, adds a
+  Status button, and extends the read-only probe with input devices/binder/ashmem/backlight
+  max (7 lines; on phone `input_devices` = 8 devices, `backlight_max=3515`). See
+  `docs/app-milestone-a4.md`, `docs/probe-protocol.md`. Known residue: `selinux_context`
+  JSON carries a trailing NUL from A2, to fix in the next daemon revision.
 - KazeSU allowlist now has a persistent `com.vios.launcher` entry granted through the
   manager UI; root itself is still temporary per boot.
