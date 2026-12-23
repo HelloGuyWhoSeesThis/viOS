@@ -1,4 +1,4 @@
-﻿# HANDOFF.md â€” viOS Project State
+# HANDOFF.md â€” viOS Project State
 *Last updated: 12/23/2026, 7:34:44 PM local time*
 
 ---
@@ -178,7 +178,7 @@ bring-up; not decided).
 - **Phase 4 (GPU bridge):** PENDING â€” GPU path open (vendor Mali GLES 3.2 verified on host; Panfrost kmod not present)
 - **Phase 5 (MediaCodec / VideoToolbox):** PENDING
 - **Phase 6 (Audio, sensors, network):** PENDING
-- **Phase 7 (Android launcher app + daemon):** IN PROGRESS â€” **A1 DONE** (installed & verified on V2440). **A2 DONE on-device** (unprivileged fallback + rooted KazeSU launch verified). **A3 DONE on-device** (protocol 3 read-only probe, Probe/Copy log buttons, Stop; verified unprivileged and rooted; CI run `51151713938`). **A4 DONE on-device** (pid status fix, Status button, protocol 4 probe with input/binder/backlight; CI run `51396246785`; installed and verified rooted).
+- **Phase 7 (Android launcher app + daemon):** IN PROGRESS â€” **A1 DONE** (installed & verified on V2440). **A2 DONE on-device** (unprivileged fallback + rooted KazeSU launch verified). **A3 DONE on-device** (protocol 3 read-only probe, Probe/Copy log buttons, Stop; verified unprivileged and rooted; CI run `51151713938`). **A4 DONE on-device** (pid status fix, Status button, protocol 4 probe with input/binder/backlight; CI run `51396246785`; installed and verified rooted). **A5 source + host checks done, CI/APK install pending** (`0.4.0-a5`, daemon `0.3.0`, protocol 5: `selinux_context` NUL fix, `input_caps` read-only evdev capability query, `backlight_brightness`/`battery_*`/`thermal_zones`/`vintf_manifests`, 9 probe lines; 18 tests + self-test 16 checks + Gradle pass; `docs/app-milestone-a5.md`).
 - **Phase 8 (Polish):** PENDING
 
 ---

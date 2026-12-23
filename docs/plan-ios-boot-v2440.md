@@ -349,7 +349,11 @@ kernel module load still needs explicit owner approval first.
   installed and verified on the V2440 rooted: fixes the probe-reply pid display bug, adds a
   Status button, and extends the read-only probe with input devices/binder/ashmem/backlight
   max (7 lines; on phone `input_devices` = 8 devices, `backlight_max=3515`). See
-  `docs/app-milestone-a4.md`, `docs/probe-protocol.md`. Known residue: `selinux_context`
-  JSON carries a trailing NUL from A2, to fix in the next daemon revision.
+  `docs/app-milestone-a4.md`, `docs/probe-protocol.md`.
+- A5 (`0.4.0-a5`, versionCode 5, daemon `0.3.0` protocol 5) source + host checks done:
+  fixes the `selinux_context` trailing NUL and adds probe fields `input_caps` (read-only
+  evdev capability ioctls), `backlight_brightness`, `battery_capacity`/`battery_status`,
+  `thermal_zones`, `vintf_manifests` (9 probe lines); 18 host tests + self-test + Gradle
+  build pass. CI/APK install pending (`docs/app-milestone-a5.md`).
 - KazeSU allowlist now has a persistent `com.vios.launcher` entry granted through the
   manager UI; root itself is still temporary per boot.

@@ -20,8 +20,8 @@ android {
         applicationId = "com.vios.launcher"
         minSdk = 29
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.3.0-a4"
+        versionCode = 5
+        versionName = "0.4.0-a5"
 
         ndk {
             abiFilters += "arm64-v8a"

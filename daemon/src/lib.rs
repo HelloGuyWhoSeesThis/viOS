@@ -5,9 +5,13 @@
 //! the lifecycle contract before anything privileged was involved. Milestone A3 adds a
 //! read-only `probe` command on top of that stub; milestone A4 extends that probe with
 //! `/proc/bus/input/devices` parsing, binder/ashmem/config presence and the backlight max
-//! value. None of it loads a kernel, opens a device node, writes a file, spawns a process
-//! or asks for root; `probe` only `stat`s fixed paths (some under `/dev`), reads small
-//! text files and lists fixed directories (including `/dev/input`). See
+//! value. Milestone A5 trims the trailing NUL that procfs puts on the SELinux context and
+//! adds a read-only bridge-readiness layer from the M3 survey: `input_caps` (multitouch
+//! axis ranges queried with `EVIOCGABS`/`EVIOCGPROP` on an `O_RDONLY|O_NONBLOCK` fd —
+//! no events are read, nothing is grabbed), current backlight, battery capacity/status,
+//! thermal zone count and VINTF manifest count. None of it loads a kernel, writes a
+//! file or spawns a process; `probe` only `stat`s fixed paths, reads small text files,
+//! lists fixed directories and issues read-only capability ioctls. See
 //! `docs/probe-protocol.md`.
 //!
 //! The channel is newline-delimited JSON over the daemon's own stdin/stdout. That keeps
@@ -18,7 +22,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Protocol revision. Bumped whenever a request or reply changes meaning.
-pub const PROTOCOL: u32 = 4;
+pub const PROTOCOL: u32 = 5;
 /// Daemon name used in `hello`.
 pub const NAME: &str = "viosd";
 /// Crate version, reported by `hello` and `--version`.
@@ -146,8 +150,7 @@ impl Daemon {
                         cmd,
                         ok: true,
                         state: self.state().as_str(),
-                        message: "probe complete (read-only; nothing opened, nothing written)"
-                            .to_string(),
+                        message: "probe complete (read-only; no writes, no event reads)".to_string(),
                         data: Some(report.json()),
                     },
                     exit: false,
@@ -285,17 +288,22 @@ pub fn current_uid() -> Option<u32> {
     None
 }
 
+/// Trim whitespace and NUL bytes from small procfs/sysfs text. Android's
+/// `/proc/self/attr/current` carries a trailing NUL that `str::trim()` does not remove.
+fn clean_proc_text(raw: &str) -> Option<String> {
+    let text = raw.trim_matches(|c: char| c.is_whitespace() || c == '\0');
+    (!text.is_empty()).then(|| text.to_string())
+}
+
 /// Current SELinux domain, read from procfs. `None` when unavailable or denied.
 pub fn current_selinux_context() -> Option<String> {
-    let context = std::fs::read_to_string("/proc/self/attr/current").ok()?;
-    let context = context.trim();
-    (!context.is_empty()).then(|| context.to_string())
+    clean_proc_text(&std::fs::read_to_string("/proc/self/attr/current").ok()?)
 }
 
 /// Safe read of a small text file from proc/sys or a fixed sysfs attribute. Returns trimmed
-/// content or `None`.
+/// content (no surrounding whitespace or NUL) or `None`.
 fn read_trimmed_text(path: &str) -> Option<String> {
-    std::fs::read_to_string(path).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    clean_proc_text(&std::fs::read_to_string(path).ok()?)
 }
 
 /// Entry names in a directory (sorted), or `None` if the directory or any entry cannot be
@@ -375,6 +383,187 @@ fn read_input_devices() -> Vec<InputDevice> {
         .unwrap_or_default()
 }
 
+/// Read-only capability facts for one multitouch input device, gathered with `EVIOCGABS`
+/// / `EVIOCGPROP` queries on a node opened `O_RDONLY | O_NONBLOCK`. No events are read,
+/// the node is never grabbed and nothing is written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct InputCaps {
+    event: String,
+    name: String,
+    direct: bool,
+    /// Number of multitouch slots (`ABS_MT_SLOT` maximum + 1), when reported.
+    slots: Option<u32>,
+    x_min: i32,
+    x_max: i32,
+    y_min: i32,
+    y_max: i32,
+    touch_major_max: Option<i32>,
+    touch_minor_max: Option<i32>,
+}
+
+impl InputCaps {
+    fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "event": self.event,
+            "name": self.name,
+            "direct": self.direct,
+            "slots": self.slots,
+            "x_min": self.x_min,
+            "x_max": self.x_max,
+            "y_min": self.y_min,
+            "y_max": self.y_max,
+            "touch_major_max": self.touch_major_max,
+            "touch_minor_max": self.touch_minor_max,
+        })
+    }
+}
+
+/// Human-readable `event:name x=.. y=.. slots=.. direct=..` joined with `;`.
+fn input_caps_summary(caps: &[InputCaps]) -> String {
+    let opt = |v: Option<i32>| v.map(|n| n.to_string()).unwrap_or_else(|| "?".to_string());
+    caps.iter()
+        .map(|c| {
+            format!(
+                "{}:{} x={}..{} y={}..{} slots={} direct={} major_max={} minor_max={}",
+                c.event,
+                c.name,
+                c.x_min,
+                c.x_max,
+                c.y_min,
+                c.y_max,
+                c.slots.map(|n| n.to_string()).unwrap_or_else(|| "?".to_string()),
+                if c.direct { "yes" } else { "no" },
+                opt(c.touch_major_max),
+                opt(c.touch_minor_max)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+#[cfg(target_os = "linux")]
+fn read_input_caps(devices: &[InputDevice]) -> Vec<InputCaps> {
+    evdev::read_caps(devices)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn read_input_caps(_devices: &[InputDevice]) -> Vec<InputCaps> {
+    Vec::new()
+}
+
+/// Read-only evdev capability queries (Linux/Android only). The constants here are the
+/// stable Linux `input.h`/`ioctl` numbers (identical on aarch64 and x86_64).
+#[cfg(target_os = "linux")]
+mod evdev {
+    use super::{InputCaps, InputDevice};
+    use std::ffi::c_int;
+    use std::os::fd::AsRawFd;
+    use std::os::raw::c_ulong;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    const O_CLOEXEC: i32 = 0o2000000;
+    const O_NONBLOCK: i32 = 0o4000;
+    const INPUT_PROP_DIRECT: u64 = 0x01;
+    const ABS_MT_SLOT: u32 = 0x2f;
+    const ABS_MT_TOUCH_MAJOR: u32 = 0x30;
+    const ABS_MT_TOUCH_MINOR: u32 = 0x31;
+    const ABS_MT_POSITION_X: u32 = 0x35;
+    const ABS_MT_POSITION_Y: u32 = 0x36;
+
+    #[repr(C)]
+    #[derive(Default, Clone, Copy)]
+    struct AbsInfo {
+        value: i32,
+        minimum: i32,
+        maximum: i32,
+        fuzz: i32,
+        flat: i32,
+        resolution: i32,
+    }
+
+    extern "C" {
+        fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
+    }
+
+    /// `_IOR('E', nr, size)` from `<asm-generic/ioctl.h>`.
+    fn ioc_read(nr: u32, size: usize) -> c_ulong {
+        ((2u64 << 30) | ((size as u64) << 16) | ((b'E' as u64) << 8) | nr as u64) as c_ulong
+    }
+
+    fn ev_iocgabs(abs: u32) -> c_ulong {
+        ioc_read(0x40 + abs, std::mem::size_of::<AbsInfo>())
+    }
+
+    fn ev_iocgprop() -> c_ulong {
+        ioc_read(0x09, std::mem::size_of::<u64>())
+    }
+
+    fn iocgabs(fd: c_int, abs: u32) -> Option<AbsInfo> {
+        let mut info = AbsInfo::default();
+        let rc = unsafe { ioctl(fd, ev_iocgabs(abs), &mut info as *mut AbsInfo) };
+        (rc == 0).then_some(info)
+    }
+
+    fn iocgprop(fd: c_int) -> Option<u64> {
+        let mut bits: u64 = 0;
+        let rc = unsafe { ioctl(fd, ev_iocgprop(), &mut bits as *mut u64) };
+        (rc == 0).then_some(bits)
+    }
+
+    pub(super) fn read_caps(devices: &[InputDevice]) -> Vec<InputCaps> {
+        let mut caps = Vec::new();
+        for dev in devices {
+            let Some(event) = dev.event.as_deref() else { continue };
+            let path = format!("/dev/input/{event}");
+            let Ok(file) = std::fs::OpenOptions::new()
+                .read(true)
+                .custom_flags(O_CLOEXEC | O_NONBLOCK)
+                .open(&path)
+            else {
+                // Unprivileged runs (or a vanished node) just have no capability facts.
+                continue;
+            };
+            let fd = file.as_raw_fd();
+            // Only devices exposing the multitouch X/Y axes are reported.
+            let Some(x) = iocgabs(fd, ABS_MT_POSITION_X) else { continue };
+            let Some(y) = iocgabs(fd, ABS_MT_POSITION_Y) else { continue };
+            let slots = iocgabs(fd, ABS_MT_SLOT).map(|s| (s.maximum + 1).max(0) as u32);
+            let touch_major_max = iocgabs(fd, ABS_MT_TOUCH_MAJOR).map(|a| a.maximum);
+            let touch_minor_max = iocgabs(fd, ABS_MT_TOUCH_MINOR).map(|a| a.maximum);
+            let direct = iocgprop(fd)
+                .map(|bits| bits & (1u64 << INPUT_PROP_DIRECT) != 0)
+                .unwrap_or(false);
+            caps.push(InputCaps {
+                event: event.to_string(),
+                name: dev.name.clone(),
+                direct,
+                slots,
+                x_min: x.minimum,
+                x_max: x.maximum,
+                y_min: y.minimum,
+                y_max: y.maximum,
+                touch_major_max,
+                touch_minor_max,
+            });
+        }
+        caps
+    }
+}
+
+/// VINTF manifest count read-only: the main `/vendor/etc/vintf/manifest.xml` plus the
+/// `*.xml` fragments in `/vendor/etc/vintf/manifest` (matches `bridgectl treble`'s 36 on
+/// the V2440). `None` if neither exists.
+fn vintf_manifest_count() -> Option<usize> {
+    let main = std::fs::metadata("/vendor/etc/vintf/manifest.xml")
+        .map(|m| m.is_file())
+        .unwrap_or(false) as usize;
+    let fragments = dir_entries("/vendor/etc/vintf/manifest")
+        .map(|entries| entries.iter().filter(|name| name.ends_with(".xml")).count())
+        .unwrap_or(0);
+    let total = main + fragments;
+    (total > 0).then_some(total)
+}
+
 /// Probe report with events and JSON payload. Collects only; never writes.
 struct ProbeReport {
     uid: Option<u32>,
@@ -388,7 +577,13 @@ struct ProbeReport {
     vulkan_hal: Vec<String>,
     input_nodes: Vec<String>,
     input_devices: Vec<InputDevice>,
+    input_caps: Vec<InputCaps>,
     backlight_max: Option<String>,
+    backlight_brightness: Option<String>,
+    battery_capacity: Option<String>,
+    battery_status: Option<String>,
+    thermal_zones: Option<usize>,
+    vintf_manifests: Option<usize>,
     ios_data_dir: bool,
     ios_data_image: bool,
 }
@@ -418,6 +613,13 @@ impl ProbeReport {
         let unprivileged_userfaultfd = read_trimmed_text("/proc/sys/vm/unprivileged_userfaultfd");
         let backlight_max =
             read_trimmed_text("/sys/class/leds/lcd-backlight/max_brightness");
+        let backlight_brightness =
+            read_trimmed_text("/sys/class/leds/lcd-backlight/brightness");
+        let battery_capacity = read_trimmed_text("/sys/class/power_supply/battery/capacity");
+        let battery_status = read_trimmed_text("/sys/class/power_supply/battery/status");
+        let thermal_zones = dir_entries("/sys/class/thermal")
+            .map(|entries| entries.iter().filter(|e| e.starts_with("thermal_zone")).count());
+        let vintf_manifests = vintf_manifest_count();
 
         let present = PresentFlags {
             mali0: std::fs::metadata("/dev/mali0").is_ok(),
@@ -469,6 +671,7 @@ impl ProbeReport {
         }
         vulkan_hal.sort();
 
+        let input_caps = read_input_caps(&input_devices);
         let (ios_data_dir, ios_data_image) = ios_data_presence();
 
         Self {
@@ -483,7 +686,13 @@ impl ProbeReport {
             vulkan_hal,
             input_nodes,
             input_devices,
+            input_caps,
             backlight_max,
+            backlight_brightness,
+            battery_capacity,
+            battery_status,
+            thermal_zones,
+            vintf_manifests,
             ios_data_dir,
             ios_data_image,
         }
@@ -501,8 +710,12 @@ impl ProbeReport {
             .collect::<Vec<_>>()
             .join(";");
 
+        let opt_usize = |v: Option<usize>| v.map(|n| n.to_string()).unwrap_or_else(|| "?".to_string());
+
         vec![
-            Event::info("probe: read-only inventory (no device nodes opened, nothing written)"),
+            Event::info(
+                "probe: read-only inventory (no writes; evdev opened read-only for capability ioctls, no events read)",
+            ),
             Event::info(format!("probe: uid={uid_str} selinux={se} kernel={kr}")),
             Event::info(format!(
                 "probe: mali0={} card0={} renderD128={} dma_heap_system={} udmabuf={}",
@@ -530,6 +743,19 @@ impl ProbeReport {
                 yes(self.present.binder), yes(self.present.hwbinder), yes(self.present.vndbinder),
                 yes(self.present.ashmem), yes(self.present.proc_config_gz),
                 self.backlight_max.as_deref().unwrap_or("?")
+            )),
+            Event::info(format!(
+                "probe: input_caps=[{}]",
+                input_caps_summary(&self.input_caps)
+            )),
+            Event::info(format!(
+                "probe: backlight={}/{} battery={}% {} thermal_zones={} vintf_manifests={}",
+                self.backlight_brightness.as_deref().unwrap_or("?"),
+                self.backlight_max.as_deref().unwrap_or("?"),
+                self.battery_capacity.as_deref().unwrap_or("?"),
+                self.battery_status.as_deref().unwrap_or("?"),
+                opt_usize(self.thermal_zones),
+                opt_usize(self.vintf_manifests),
             )),
         ]
     }
@@ -574,7 +800,13 @@ impl ProbeReport {
             "vulkan_hal": self.vulkan_hal,
             "input_nodes": self.input_nodes,
             "input_devices": input_devices,
+            "input_caps": self.input_caps.iter().map(InputCaps::json).collect::<Vec<_>>(),
             "backlight_max": self.backlight_max,
+            "backlight_brightness": self.backlight_brightness,
+            "battery_capacity": self.battery_capacity,
+            "battery_status": self.battery_status,
+            "thermal_zones": self.thermal_zones,
+            "vintf_manifests": self.vintf_manifests,
             "ios_data_dir": self.ios_data_dir,
             "ios_data_image": self.ios_data_image,
         })
@@ -668,7 +900,7 @@ mod tests {
 
         assert!(out.reply.ok);
         assert_eq!(out.reply.cmd, "probe");
-        assert_eq!(out.reply.message, "probe complete (read-only; nothing opened, nothing written)");
+        assert_eq!(out.reply.message, "probe complete (read-only; no writes, no event reads)");
         assert!(!out.exit);
         assert_eq!(out.reply.state, "idle"); // state unchanged
 
@@ -689,7 +921,13 @@ mod tests {
             "vulkan_hal",
             "input_nodes",
             "input_devices",
+            "input_caps",
             "backlight_max",
+            "backlight_brightness",
+            "battery_capacity",
+            "battery_status",
+            "thermal_zones",
+            "vintf_manifests",
             "ios_data_dir",
             "ios_data_image",
         ];
@@ -752,12 +990,47 @@ mod tests {
                 .all(|h| h.is_string()));
             assert!(device["event"].is_string() || device["event"].is_null());
         }
+        let input_caps =
+            data["input_caps"].as_array().expect("input_caps must be an array");
+        for caps in input_caps {
+            let obj = caps.as_object().expect("input caps must be an object");
+            let mut keys: Vec<&str> = obj.keys().map(String::as_str).collect();
+            keys.sort_unstable();
+            assert_eq!(
+                keys,
+                vec![
+                    "direct",
+                    "event",
+                    "name",
+                    "slots",
+                    "touch_major_max",
+                    "touch_minor_max",
+                    "x_max",
+                    "x_min",
+                    "y_max",
+                    "y_min",
+                ]
+            );
+            assert!(caps["event"].is_string());
+            assert!(caps["name"].is_string());
+            assert!(caps["direct"].is_boolean());
+            assert!(caps["slots"].is_number() || caps["slots"].is_null());
+            assert!(caps["x_min"].is_i64() && caps["x_max"].is_i64());
+            assert!(caps["y_min"].is_i64() && caps["y_max"].is_i64());
+            assert!(caps["touch_major_max"].is_number() || caps["touch_major_max"].is_null());
+            assert!(caps["touch_minor_max"].is_number() || caps["touch_minor_max"].is_null());
+        }
         assert!(data["backlight_max"].is_string() || data["backlight_max"].is_null());
+        assert!(data["backlight_brightness"].is_string() || data["backlight_brightness"].is_null());
+        assert!(data["battery_capacity"].is_string() || data["battery_capacity"].is_null());
+        assert!(data["battery_status"].is_string() || data["battery_status"].is_null());
+        assert!(data["thermal_zones"].is_number() || data["thermal_zones"].is_null());
+        assert!(data["vintf_manifests"].is_number() || data["vintf_manifests"].is_null());
         assert!(data["ios_data_dir"].is_boolean());
         assert!(data["ios_data_image"].is_boolean());
 
-        // Exactly seven info events, in the required order and format.
-        assert_eq!(out.events.len(), 7);
+        // Exactly nine info events, in the required order and format.
+        assert_eq!(out.events.len(), 9);
         assert!(out.events.iter().all(|e| e.event == "log" && e.level == "info"));
         let line = |i: usize| out.events[i].line.as_str();
         let yes = |b: bool| if b { "yes" } else { "no" };
@@ -770,7 +1043,10 @@ mod tests {
                 .map(|arr| arr.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>().join(","))
                 .unwrap_or_default()
         };
-        assert_eq!(line(0), "probe: read-only inventory (no device nodes opened, nothing written)");
+        assert_eq!(
+            line(0),
+            "probe: read-only inventory (no writes; evdev opened read-only for capability ioctls, no events read)"
+        );
         assert_eq!(line(1), format!("probe: uid={uid_str} selinux={se} kernel={kr}"));
         assert_eq!(
             line(2),
@@ -830,6 +1106,106 @@ mod tests {
                 data["backlight_max"].as_str().unwrap_or("?"),
             )
         );
+        let caps_pairs = input_caps
+            .iter()
+            .map(|c| {
+                let opt_int = |key: &str| {
+                    c[key].as_i64().map(|v| v.to_string()).unwrap_or_else(|| "?".to_string())
+                };
+                let opt_uint = |key: &str| {
+                    c[key].as_u64().map(|v| v.to_string()).unwrap_or_else(|| "?".to_string())
+                };
+                format!(
+                    "{}:{} x={}..{} y={}..{} slots={} direct={} major_max={} minor_max={}",
+                    c["event"].as_str().unwrap_or(""),
+                    c["name"].as_str().unwrap_or(""),
+                    opt_int("x_min"),
+                    opt_int("x_max"),
+                    opt_int("y_min"),
+                    opt_int("y_max"),
+                    opt_uint("slots"),
+                    if c["direct"].as_bool().unwrap_or(false) { "yes" } else { "no" },
+                    opt_int("touch_major_max"),
+                    opt_int("touch_minor_max"),
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(";");
+        assert_eq!(line(7), format!("probe: input_caps=[{caps_pairs}]"));
+        let opt_num = |key: &str| {
+            data[key].as_u64().map(|v| v.to_string()).unwrap_or_else(|| "?".to_string())
+        };
+        assert_eq!(
+            line(8),
+            format!(
+                "probe: backlight={}/{} battery={}% {} thermal_zones={} vintf_manifests={}",
+                data["backlight_brightness"].as_str().unwrap_or("?"),
+                data["backlight_max"].as_str().unwrap_or("?"),
+                data["battery_capacity"].as_str().unwrap_or("?"),
+                data["battery_status"].as_str().unwrap_or("?"),
+                opt_num("thermal_zones"),
+                opt_num("vintf_manifests"),
+            )
+        );
+    }
+
+    #[test]
+    fn clean_proc_text_trims_whitespace_and_nul() {
+        assert_eq!(clean_proc_text("  u:r:ksu:s0\0").as_deref(), Some("u:r:ksu:s0"));
+        assert_eq!(clean_proc_text("\0\0\n").as_deref(), None);
+        assert_eq!(clean_proc_text("63\n").as_deref(), Some("63"));
+        let report = ProbeReport::collect();
+        if let Some(context) = report.selinux_context.as_deref() {
+            assert!(!context.contains('\0'), "selinux_context must not contain NUL");
+        }
+        let json = serde_json::to_string(&report.json()).unwrap_or_default();
+        assert!(!json.contains("\\u0000"), "probe JSON must not serialize a NUL");
+    }
+
+    #[test]
+    fn input_caps_summary_and_json_shape() {
+        let caps = vec![
+            InputCaps {
+                event: "event4".to_string(),
+                name: "vivo_ts".to_string(),
+                direct: true,
+                slots: Some(10),
+                x_min: 0,
+                x_max: 10799,
+                y_min: 0,
+                y_max: 23999,
+                touch_major_max: Some(31),
+                touch_minor_max: Some(31),
+            },
+            InputCaps {
+                event: "event3".to_string(),
+                name: "vivo_ts_fp".to_string(),
+                direct: false,
+                slots: None,
+                x_min: 0,
+                x_max: 10799,
+                y_min: 0,
+                y_max: 23999,
+                touch_major_max: None,
+                touch_minor_max: Some(31),
+            },
+        ];
+        assert_eq!(
+            input_caps_summary(&caps),
+            "event4:vivo_ts x=0..10799 y=0..23999 slots=10 direct=yes major_max=31 minor_max=31;event3:vivo_ts_fp x=0..10799 y=0..23999 slots=? direct=no major_max=? minor_max=31"
+        );
+        let json = caps[0].json();
+        assert_eq!(json["event"], "event4");
+        assert_eq!(json["name"], "vivo_ts");
+        assert_eq!(json["direct"], true);
+        assert_eq!(json["slots"], 10);
+        assert_eq!(json["x_min"], 0);
+        assert_eq!(json["x_max"], 10799);
+        assert_eq!(json["y_min"], 0);
+        assert_eq!(json["y_max"], 23999);
+        assert_eq!(json["touch_major_max"], 31);
+        assert_eq!(json["touch_minor_max"], 31);
+        assert_eq!(caps[1].json()["slots"], serde_json::Value::Null);
     }
 
     #[test]
@@ -921,6 +1297,6 @@ H: Handlers=input0 perfmgr
         let out = d.handle(Request { id: Some(3), cmd: "  PrObE  ".to_string() });
         assert!(out.reply.ok);
         assert_eq!(out.reply.cmd, "probe");
-        assert_eq!(out.events.len(), 7);
+        assert_eq!(out.events.len(), 9);
     }
 }

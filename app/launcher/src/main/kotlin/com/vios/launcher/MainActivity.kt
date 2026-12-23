@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * ViOS launcher, milestone A4.
+ * ViOS launcher, milestone A5.
  *
  * The app spawns `libviosd.so` (the Rust daemon, packaged in jniLibs), speaks newline
  * delimited JSON with it over the child's stdin/stdout and shows what comes back.
@@ -35,8 +35,10 @@ import java.util.concurrent.atomic.AtomicInteger
  * spawning the daemon unprivileged (the A1 behavior) and says so. A3 adds the read-only
  * probe command button and log copy; A4 adds a Status button and keeps the last daemon
  * identity (pid/uid/context) when a reply such as `probe` does not repeat the pid, while
- * extending the read-only probe with input/binder/backlight inventory. The stub still
- * loads nothing and writes no file.
+ * extending the read-only probe with input/binder/backlight inventory. A5 (daemon 0.3.0,
+ * protocol 5) trims the NUL off the reported SELinux context and adds read-only
+ * touch-axis caps, current backlight, battery, thermal-zone and VINTF counts to the
+ * probe. The stub still loads nothing and writes no file.
  */
 class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
@@ -85,7 +87,7 @@ class MainActivity : Activity() {
 
         factsView.text = deviceFacts()
         setState("not running", "press Start")
-        log("ViOS launcher, milestone A4")
+        log("ViOS launcher, milestone A5")
         log("stub: no XNU, no image set, no device access, nothing flashed")
 
         startButton.setOnClickListener { startDaemon() }
@@ -343,7 +345,7 @@ class MainActivity : Activity() {
             appendLine("abi       $abi")
             appendLine("page      $pageSize bytes")
             appendLine("iOS data  $ios")
-            append("launcher  ${BuildConfig.VERSION_NAME} (A4)")
+            append("launcher  ${BuildConfig.VERSION_NAME} (A5)")
         }
     }
 

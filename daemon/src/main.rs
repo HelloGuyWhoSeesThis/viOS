@@ -2,8 +2,10 @@
 //! `viosd` - the ViOS daemon.
 //!
 //! A1 scope: one newline-delimited JSON request per line on stdin, one JSON line per
-//! reply or event on stdout, and an exit when stdin closes. Nothing else happens - no
-//! kernel, no device node, no file write, no root request. See `docs/app-milestone-a1.md`.
+//! reply or event on stdout, and an exit when stdin closes. A5 adds read-only probe
+//! queries (small text files, directory listings, and evdev capability ioctls on an
+//! O_RDONLY fd; no events read, nothing grabbed). Nothing else happens - no kernel, no
+//! file write, no root request. See `docs/probe-protocol.md`.
 //!
 //! Exit codes: 0 clean (shutdown command or stdin closed), 1 self-test failed,
 //! 2 usage error.
@@ -197,9 +199,10 @@ Protocol: one JSON object per line in, one JSON object per line out.
   -> {{\"id\":5,\"cmd\":\"probe\"}}     <- read-only inventory, state unchanged
   -> {{\"id\":6,\"cmd\":\"shutdown\"}}  <- a reply, then exit 0
 
-Milestones A1-A4 are a stub: start/stop change a state word; probe only stats, reads small
-text files and lists fixed paths. No XNU is loaded, no device node is opened, no file is
-written, no root is requested."
+Milestones A1-A5 are a stub: start/stop change a state word; probe only stats, reads small
+text files, lists fixed paths and queries evdev capabilities with read-only ioctls (no
+events read, nothing grabbed, nothing written). No XNU is loaded, no file is written, no
+root is requested."
     );
 }
 
@@ -222,6 +225,10 @@ fn self_test() -> i32 {
     check("hello reports the protocol", facts["protocol"] == PROTOCOL);
     check("hello reports a stub", facts["stub"] == true);
     check("hello reports a pid", facts["pid"].as_u64().unwrap_or(0) > 0);
+    check(
+        "selinux context carries no NUL",
+        facts["selinux_context"].as_str().map(|s| !s.contains('\0')).unwrap_or(true),
+    );
 
     let start = daemon.handle(Request { id: Some(2), cmd: "start".to_string() });
     check("start replies ok", start.reply.ok);
