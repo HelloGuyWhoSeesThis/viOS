@@ -64,12 +64,16 @@ input for the lifetime of the stream.
 - The stream is a daemon-side reader thread; the process still exits cleanly on
   `shutdown`/EOF, and no reader is left behind.
 
-## CI / On-device verification (pending)
+## CI / On-device verification
 
-1. Push to `master`; let `.github/workflows/build-app-v2440.yml` build the signed
-   `vios-launcher-a7-debug-apk`; record the run id, APK sha256 and `libviosd.so` size.
-2. Install in place (`adb install -r`), confirm `versionName=0.5.0-a7`,
-   `versionCode=7`.
+**CI (2026-12-23, commit `b047d51`, run `51422070515`):** GREEN in 3m10s.
+Artifact `vios-launcher-a7-debug-apk` (1,088,479 bytes). APK SHA256
+`1c6b07201563c379e8abb4625e8cbc36df7eaa2357efc386cf02ae2a3929073a`.
+
+On-device steps (pending, phone free):
+
+1. `adb install -r` → confirm `versionName=0.5.0-a7`, `versionCode=7`.
+2. Kill any lingering old daemon: `adb shell su -c "pkill -f libviosd.so"`.
 3. Start (rooted via KazeSU) → auto-probe as in A6.
 4. Press **Touch on** → expect the `touch: streaming event4` log line and the readout
    flipping to `on`.
