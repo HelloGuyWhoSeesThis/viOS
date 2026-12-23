@@ -441,19 +441,22 @@ fn input_caps_summary(caps: &[InputCaps]) -> String {
         .join(";")
 }
 
-#[cfg(target_os = "linux")]
+// Rust reports `target_os = "android"` (not `"linux"`) for the phone triple, so the real
+// implementation must be enabled for both. The host tests still build on Windows where
+// this falls back to an empty list.
+#[cfg(any(target_os = "linux", target_os = "android"))]
 fn read_input_caps(devices: &[InputDevice]) -> Vec<InputCaps> {
     evdev::read_caps(devices)
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
 fn read_input_caps(_devices: &[InputDevice]) -> Vec<InputCaps> {
     Vec::new()
 }
 
 /// Read-only evdev capability queries (Linux/Android only). The constants here are the
 /// stable Linux `input.h`/`ioctl` numbers (identical on aarch64 and x86_64).
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 mod evdev {
     use super::{InputCaps, InputDevice};
     use std::ffi::c_int;
@@ -547,6 +550,23 @@ mod evdev {
             });
         }
         caps
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn evdev_ioctl_numbers_and_struct_layout_are_stable() {
+            // Linux input.h / asm-generic/ioctl.h values, identical on x86_64 and aarch64.
+            assert_eq!(std::mem::size_of::<AbsInfo>(), 24);
+            assert_eq!(ev_iocgabs(ABS_MT_POSITION_X), 0x8018_4575);
+            assert_eq!(ev_iocgabs(ABS_MT_POSITION_Y), 0x8018_4576);
+            assert_eq!(ev_iocgabs(ABS_MT_SLOT), 0x8018_456f);
+            assert_eq!(ev_iocgabs(ABS_MT_TOUCH_MAJOR), 0x8018_4570);
+            assert_eq!(ev_iocgabs(ABS_MT_TOUCH_MINOR), 0x8018_4571);
+            assert_eq!(ev_iocgprop(), 0x8008_4509);
+        }
     }
 }
 

@@ -296,14 +296,23 @@ Tests included (A5):
 - `clean_proc_text_trims_whitespace_and_nul` — `"u:r:ksu:s0\0"` → `"u:r:ksu:s0"`, and the
   collected report's JSON never contains a serialized NUL.
 - `input_caps_summary_and_json_shape` — synthetic caps formatting and JSON keys/values.
+- `evdev_ioctl_numbers_and_struct_layout_are_stable` (Linux/Android builds) — pins
+  `sizeof(input_absinfo)=24`, `EVIOCGABS` request numbers `0x8018_456f/70/71/75/76`
+  (slot/touch major/touch minor/x/y) and `EVIOCGPROP(8)` = `0x8008_4509`.
 - `probe_does_not_change_state` — starts daemon (`state=running`), runs `probe`, asserts state remains `running`.
 - `probe_command_is_case_and_space_insensitive` — sends `"  PrObE  "`, expects normalized `probe` and 9 events.
 - `parse_input_devices_*` — `/proc/bus/input/devices` parsing (event handler, nameless
   records, raw names between outer quotes).
 
-**Result (host, 2026-12-23):** 18 tests pass (15 lib + 3 main), 0 failed;
-`viosd --self-test` PASS (16 checks); `cargo check --target x86_64-unknown-linux-gnu`
-compiles the Linux-only evdev module cleanly. **On-device A4 probe verified** on the V2440
+**Result (host, 2026-12-23):** on the Linux CI runner 19 tests pass (16 lib + 3 main),
+0 failed (Windows host: 18, because the evdev test module is only compiled for
+Linux/Android); `viosd --self-test` PASS (16 checks);
+`cargo check --target x86_64-unknown-linux-gnu` and
+`cargo check --target aarch64-linux-android` compile the evdev module cleanly. The
+first A5 CI build reported `input_caps=[]` on the phone because the module was gated on
+`target_os = "linux"` while Rust reports `target_os = "android"` for the phone triple;
+the gate is now `any(target_os = "linux", target_os = "android")`, and a unit test pins
+the ioctl request numbers/`AbsInfo` layout. **On-device A4 probe verified** on the V2440
 (see below); A5 on-device verification is recorded in `docs/app-milestone-a5.md`.
 
 ---

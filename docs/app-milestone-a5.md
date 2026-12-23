@@ -52,13 +52,29 @@ itself can show them.
 
 ## Local host checks (2026-12-23)
 
-- `cargo test` in `E:\ViOS\daemon`: **18 tests pass** (15 lib + 3 main), 0 failed. New
-  tests: `clean_proc_text_trims_whitespace_and_nul`, `input_caps_summary_and_json_shape`;
+- `cargo test` in `E:\ViOS\daemon`: Windows host **18 tests pass** (15 lib + 3 main),
+  0 failed; the Linux CI runner runs one extra Linux/Android-only test
+  (`evdev_ioctl_numbers_and_struct_layout_are_stable`), 19 total. New tests:
+  `clean_proc_text_trims_whitespace_and_nul`, `input_caps_summary_and_json_shape`;
   schema/event-line tests updated to 9 lines and new keys.
 - `cargo run -- --self-test`: **PASS** (16 checks).
-- `cargo check --target x86_64-unknown-linux-gnu`: compiles the Linux-only evdev module
-  cleanly (no warnings, exit 0).
+- `cargo check --target x86_64-unknown-linux-gnu` and
+  `cargo check --target aarch64-linux-android`: compile the Android evdev module cleanly
+  (no warnings, exit 0).
 - Android: `:launcher:assembleDebug --offline` → `BUILD SUCCESSFUL`.
+
+### First CI build issue found on the phone (fixed)
+
+CI run `51399630829` built and installed `0.4.0-a5` in place (APK sha256
+`92e1b0a18f57b87288b52845bb249158f7edaf3d42f46f6615328f676eba55d3`, `libviosd.so`
+498,248 bytes). Rooted start (pid 31012, `uid=0 context=u:r:ksu:s0`), the SELinux NUL fix and
+the new probe lines worked (`backlight=1445/3515 battery=63% Charging thermal_zones=37
+vintf_manifests=36`), but `input_caps=[]` even as root. Cause: the evdev module was gated
+`#[cfg(target_os = "linux")]`, while Rust reports `target_os = "android"` for the phone
+triple, so the empty fallback was compiled in. Fixed by gating on
+`any(target_os = "linux", target_os = "android")`; the ioctl numbers and
+`sizeof(input_absinfo)=24` are pinned by a Linux/Android-only unit test, and
+`cargo check --target aarch64-linux-android` verifies the module compiles for the phone.
 
 ## CI / On-device verification (pending)
 
