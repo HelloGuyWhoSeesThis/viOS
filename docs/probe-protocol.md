@@ -273,7 +273,114 @@ A3 added `probe` in protocol 3. A4 bumped to protocol 4. A5 bumped to **protocol
 (`PROTOCOL = 5` in `daemon/src/lib.rs`, daemon `0.3.0`): NUL-trimmed `selinux_context`
 and the new `input_caps`/`backlight_brightness`/`battery_*`/`thermal_zones`/
 `vintf_manifests` fields plus two extra event lines (9 total). `hello`/`status` replies
-include `"protocol": 5`.
+include `"protocol": 5`. A7 (daemon `0.4.0`) bumped to **protocol 6** and added the
+read-only touch stream: the optional `arg` request field plus the `touch` / `touch.on` /
+`touch.off` commands described below. `hello`/`status` replies now include
+`"protocol": 6`.
+
+---
+
+## Protocol 6 (A7) — Read-Only Multitouch Stream
+
+### Safety properties
+
+- **No writes.** The stream opens the chosen node with
+  `O_RDONLY | O_NONBLOCK | O_CLOEXEC` and then only calls `poll()` and `read()`.
+  No `EVIOCGRAB`, no `write()`, no `mmap()`, no DRM/KMS, no partition or `nvram`
+  access — so Android's own input stack keeps the device and full input throughout.
+- **Node validation.** `touch.on` accepts an `arg` only when it matches `event` + one or
+  more ASCII digits (e.g. `event4`); anything else is refused with a warning, so the
+  daemon can never be pointed at a surprise path.
+- **No default guess when nothing is readable.** With no `arg`, the daemon re-runs the
+  same read-only ranking the `probe` inventory uses (most multitouch slots → surface
+  area → `direct` self-report over `input_caps` data) and fails with
+  `"no touch node; pass arg=eventX"` rather than opening a fallback device.
+- **Clean teardown.** `touch.off`, `shutdown`, and stdin EOF all stop the reader thread
+  (atomic flag), join it, and only then leave the process; no orphan reader survives.
+
+### Commands
+
+Request schema gains one optional field:
+
+```json
+{"id": 8, "cmd": "touch.on", "arg": "event4"}
+```
+
+`arg` is omitted to let the daemon pick the primary node (the `probe`-ranking result;
+`event4 vivo_ts` on this device).
+
+#### `touch` — stream status
+
+```json
+-> {"id": 7, "cmd": "touch"}
+<- {"id": 7, "cmd": "touch", "ok": true, "state": "<idle|running>",
+    "message": "touch stream status (read-only; no grab, no writes)",
+    "data": {"streaming": true, "node": "event4", "frames": 12, "events": 95}}
+```
+
+`data` is `{"streaming": false}` when no stream is up.
+
+#### `touch.on` — start the stream
+
+- If already streaming: `ok: false`, `"already streaming; send touch.off first"` (no
+  second reader, no duplicate stream).
+- If no valid node: `ok: false`, `"no touch node; pass arg=eventX"`, preceded by a
+  `warn` event line.
+- Otherwise the daemon records the control block and the stdio loop spawns the reader
+  thread. The reply:
+
+```json
+<- {"id": 8, "cmd": "touch.on", "ok": true, "state": "…",
+    "message": "touch stream started on event4",
+    "data": {"streaming": true, "node": "event4"}}
+```
+
+preceded by the event line `touch: streaming event4 (read-only O_RDONLY, no grab, no
+writes)`.
+
+#### `touch.off` — stop the stream
+
+```json
+<- {"id": 9, "cmd": "touch.off", "ok": true, "…",
+    "message": "touch stream stopped",
+    "data": {"streaming": false, "node": "event4", "frames": 12, "events": 95}}
+```
+
+(or `"not streaming"` when none was running). Preceded by
+`touch: stopping event4 (12 frames, 95 events)`.
+
+### Unsolicited frame lines
+
+While a stream is up, the reader thread writes one JSON line per coalesced
+multitouch frame — **only when at least one slot is down** (idle frames are dropped,
+so a still finger costs nothing):
+
+```json
+{"event": "touch", "seq": 37, "ts_us": 1766535612034, "down": 1, "slots": [[5400, 12000]]}
+```
+
+- `slots` is an array of `[x, y]` pairs in slot order, sorted by `y` (top of the panel
+  first); coordinates are in the panel's native axis space (`0..10799` × `0..23999` on
+  V2440), not screen pixels.
+- Frame sequence (`seq`) is monotonic per stream; `ts_us` is the event's
+  `timeval`-derived microsecond timestamp.
+
+### Wire record format
+
+`read()` on the node returns whole 24-byte `struct input_event` records
+(`i64 tv_sec`, `i64 tv_usec`, `u16 type`, `u16 code`, `i32 value`, little-endian on
+aarch64 and x86_64; 24 bytes total after alignment). The parser decodes complete
+records only and reports a partial tail as unconsumed. The frame tracker is the
+standard Multitouch-protocol-B state machine (with the legacy slot-0 fallback) with up
+to 16 slots; it resets a slot's position when `ABS_MT_TRACKING_ID` is negative and
+emits the frame at `EV_SYN` boundaries.
+
+### Termination
+
+`shutdown` and stdin EOF stop any running stream first (an info line
+`touch: stopping event4 (process exit; N frames, M events)`), join the reader, then
+exit `0`. A vanished/errored node logs `touch: node /dev/input/event4 vanished or
+errored, stream ended` and the stream ends on its own; the daemon stays up.
 
 ---
 
@@ -304,6 +411,19 @@ Tests included (A5):
 - `parse_input_devices_*` — `/proc/bus/input/devices` parsing (event handler, nameless
   records, raw names between outer quotes).
 
+Tests included (A7, protocol 6):
+
+- `touch.*` self-test checks (in `viosd --self-test`, host-safe — the pure tracker/parse
+  paths, no thread spawn): `touch` reports `streaming:false` before a start; `touch.on`
+  with `arg` returns a `Start` action for that node; a second `touch.on` is refused;
+  `touch.off` returns a `Stop` action and reports `streaming:false`.
+- `tracker emits a frame while the finger is down` / `tracker frames carry the slot
+  position` — a synthetic protocol-B press/move/lift produces a frame on each `SYN`
+  while the finger is down and none when idle.
+- `parser decodes whole records only` / `parsed records keep their fields` — the 24-byte
+  `input_event` round-trip (two whole records plus a 3-byte partial tail) decodes exactly
+  two records, `consumed == 2*INPUT_EVENT_SIZE`, and fields come back intact.
+
 **Result (host, 2026-12-23):** on the Linux CI runner 19 tests pass (16 lib + 3 main),
 0 failed (Windows host: 18, because the evdev test module is only compiled for
 Linux/Android); `viosd --self-test` PASS (16 checks);
@@ -314,6 +434,13 @@ first A5 CI build reported `input_caps=[]` on the phone because the module was g
 the gate is now `any(target_os = "linux", target_os = "android")`, and a unit test pins
 the ioctl request numbers/`AbsInfo` layout. **On-device A4 probe verified** on the V2440
 (see below); A5 on-device verification is recorded in `docs/app-milestone-a5.md`.
+
+**Result (A7, host, 2026-12-23):** with the touch stream added, `cargo test` on a
+Windows host runs 15 lib + 3 main = 18 unit tests, all passing; on a Linux runner the
+evdev-layout test brings the lib count to 16 (19 total). `viosd --self-test` now runs 24
+checks (the 16 protocol checks above plus the A7 tracker/parse checks) and reports
+`PASS self-test: 0 check(s) failed`. `cargo check --target aarch64-linux-android`
+compiles the unix-only `stream` module (the `poll`/`read` reader loop) cleanly.
 
 ---
 

@@ -39,8 +39,12 @@ import java.util.concurrent.atomic.AtomicInteger
  * protocol 5) trims the NUL off the reported SELinux context and adds read-only
  * touch-axis caps, current backlight, battery, thermal-zone and VINTF counts to the
  * probe. A6 auto-runs probe when the daemon enters `running` state, so the inventory
- * is shown immediately after start without pressing the Probe button. The stub still
- * loads nothing and writes no file.
+ * is shown immediately after start without pressing the Probe button. A7 (daemon 0.4.0,
+ * protocol 6) adds the read-only touch-stream row: `touch.on`/`touch.off` start and stop
+ * a daemon-side reader thread that emits `{"event":"touch",...}` frames; the node is
+ * opened O_RDONLY and never grabbed, so Android keeps full input. Frames update the
+ * live touch readout and are deliberately not appended to the 500-line log ring. The
+ * stub still loads nothing and writes no file.
  */
 class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
@@ -63,6 +67,9 @@ class MainActivity : Activity() {
     private lateinit var probeButton: Button
     private lateinit var copyButton: Button
     private lateinit var clearButton: Button
+    private lateinit var touchOnButton: Button
+    private lateinit var touchOffButton: Button
+    private lateinit var touchLiveView: TextView
 
     @Volatile private var daemon: Process? = null
     @Volatile private var daemonIn: BufferedWriter? = null
@@ -80,6 +87,14 @@ class MainActivity : Activity() {
 
     // Hardware inventory from the last probe reply, shown in its own panel.
     private var inventory: Inventory? = null
+
+    // A7: live read-only touch stream. `touchStreaming`/`touchNode`/`touchLast` describe
+    // the daemon-side stream; the readout is rebuilt from them plus each unsolicited
+    // frame. All UI-thread state (daemon lines arrive via `ui.post`), no extra locks.
+    private var touchStreaming = false
+    private var touchNode: String? = null
+    private var touchLast: String? = null
+    private var touchSummary: String? = null
 
     /**
      * Key fields of the daemon's `probe` reply (`data` object, protocol 5). Everything here
@@ -116,10 +131,13 @@ class MainActivity : Activity() {
         probeButton = findViewById(R.id.probe)
         copyButton = findViewById(R.id.copy)
         clearButton = findViewById(R.id.clear)
+        touchOnButton = findViewById(R.id.touch_on)
+        touchOffButton = findViewById(R.id.touch_off)
+        touchLiveView = findViewById(R.id.touch_live)
 
         factsView.text = deviceFacts()
         setState("not running", "press Start")
-        log("ViOS launcher, milestone A6")
+        log("ViOS launcher, milestone A7")
         log("stub: no XNU, no image set, no device access, nothing flashed")
 
         startButton.setOnClickListener { startDaemon() }
@@ -128,6 +146,10 @@ class MainActivity : Activity() {
         statusButton.setOnClickListener { sendCommand("status") }
         probeButton.setOnClickListener { sendCommand("probe") }
         copyButton.setOnClickListener { copyLog() }
+        // A7: the daemon picks the primary node itself (most multitouch slots); frames
+        // arrive as unsolicited {"event":"touch"} lines, never grabbed, read-only.
+        touchOnButton.setOnClickListener { sendCommand("touch.on") }
+        touchOffButton.setOnClickListener { sendCommand("touch.off") }
         clearButton.setOnClickListener {
             synchronized(logLock) { logLines.clear() }
             renderLog()
@@ -184,6 +206,7 @@ class MainActivity : Activity() {
         lastProbeAt = null
         inventory = null
         showInventory(null)
+        resetTouchUi()
         lastState = ""
         try {
             val command = "exec ${shellQuote(binary.absolutePath)} --stdio"
@@ -222,6 +245,7 @@ class MainActivity : Activity() {
             log("unprivileged spawn failed: ${t.javaClass.simpleName}: ${t.message}")
             daemon = null
             daemonIn = null
+            resetTouchUi()
             setState("not running", "spawn failed")
         }
     }
@@ -255,6 +279,7 @@ class MainActivity : Activity() {
                 if (wasCurrent) {
                     inventory = null
                     showInventory(null)
+                    resetTouchUi()
                 }
                 setState("not running", if (code == 0) "stopped" else "exited")
             }
@@ -279,6 +304,14 @@ class MainActivity : Activity() {
         if (json.optString("event") == "log") {
             val level = json.optString("level", "info")
             log("daemon| $level: ${json.optString("line")}")
+            return
+        }
+        // A7: an unsolicited touch frame from the daemon's reader thread. It is not a
+        // reply to any command, it does not count as the handshake, and it is not
+        // appended to the log (frames can arrive many per second while a finger moves;
+        // the 400-line ring would scroll away the useful output).
+        if (json.optString("event") == "touch") {
+            onTouchFrame(json)
             return
         }
         handshakeSeen = true
@@ -315,6 +348,37 @@ class MainActivity : Activity() {
             lastProbeAt = clock.format(Date())
             inventory = parseInventory(data)
             showInventory(inventory)
+        }
+        // A7: keep the live readout in sync with the daemon's stream state.
+        if (ok && (cmd == "touch" || cmd == "touch.on" || cmd == "touch.off")) {
+            val streaming = data?.optBoolean("streaming", false) ?: false
+            val frames = data?.opt("frames")
+            val events = data?.opt("events")
+            when {
+                cmd == "touch.on" && streaming -> {
+                    touchStreaming = true
+                    touchNode = data?.optString("node")?.takeIf { it.isNotEmpty() }
+                    touchLast = null
+                    touchSummary = null
+                    log("touch| stream started on ${touchNode ?: "?"} (read-only, no grab)")
+                }
+                streaming -> {
+                    // `touch` status while a stream is up: keep the node, show counters.
+                    touchStreaming = true
+                    touchNode = data?.optString("node")?.takeIf { it.isNotEmpty() } ?: touchNode
+                    touchSummary =
+                        if (frames != null && events != null) "${frames} frames, ${events} events" else null
+                }
+                else -> {
+                    // `touch.off` (or `touch` while idle): back to off, keep the summary.
+                    if (touchStreaming) log("touch| stream stopped")
+                    touchStreaming = false
+                    if (frames != null && events != null) {
+                        touchSummary = "$frames frames, $events events"
+                    }
+                }
+            }
+            showTouchLive()
         }
         if (state.isNotEmpty()) {
             setState(state, describe())
@@ -440,6 +504,53 @@ class MainActivity : Activity() {
         inventoryView.text = lines.joinToString("\n")
     }
 
+    /**
+     * A7: one unsolicited `{"event":"touch"}` frame. Rebuilds only the live readout;
+     * the log ring is never touched. Coordinates are in the panel's native axis space
+     * (this device: 0..10799 x 0..23999), not screen pixels.
+     */
+    private fun onTouchFrame(json: JSONObject) {
+        val seq = json.optLong("seq")
+        val down = json.optInt("down")
+        val slotsJson = json.optJSONArray("slots")
+        val shown = (0 until (slotsJson?.length() ?: 0))
+            .map { i ->
+                val pair = slotsJson?.optJSONArray(i)
+                if (pair != null && pair.length() >= 2) "s$i=${pair.optInt(0)},${pair.optInt(1)}"
+                else "s$i=?"
+            }
+        val slotsText = when {
+            shown.isEmpty() -> ""
+            shown.size <= 4 -> shown.joinToString("  ")
+            else -> shown.take(4).joinToString("  ") + "  +${shown.size - 4} more"
+        }
+        touchLast = "seq=$seq down=$down${if (slotsText.isNotEmpty()) "  $slotsText" else ""}"
+        showTouchLive()
+    }
+
+    /** A7: render the live touch readout from the current stream state. */
+    private fun showTouchLive() {
+        val text = when {
+            !touchStreaming -> getString(R.string.touch_live_off)
+            else -> {
+                val node = touchNode?.let { " ($it)" } ?: ""
+                val last = touchLast?.let { "  last $it" } ?: ""
+                val summary = touchSummary?.let { "  [$it]" } ?: ""
+                "touch stream: on$node$summary$last"
+            }
+        }
+        postUi { touchLiveView.text = text }
+    }
+
+    /** A7: back to the off state after the daemon stopped, exited, or fell back. */
+    private fun resetTouchUi() {
+        touchStreaming = false
+        touchNode = null
+        touchLast = null
+        touchSummary = null
+        showTouchLive()
+    }
+
     /** Probe string/number field as text, or null when the daemon could not read it. */
     private fun str(data: JSONObject, key: String): String? {
         val value = data.opt(key)
@@ -453,7 +564,11 @@ class MainActivity : Activity() {
         return if (value == null || value == JSONObject.NULL) "?" else value.toString()
     }
 
-    private fun sendCommand(command: String) {
+    /**
+     * Send one command. `arg` is optional (A7: `touch.on` accepts `eventX`); when null the
+     * daemon runs the command with its default behavior.
+     */
+    private fun sendCommand(command: String, arg: String? = null) {
         val writer = daemonIn
         if (writer == null) {
             log("no daemon; press Start first")
@@ -465,11 +580,15 @@ class MainActivity : Activity() {
         }
         val id = nextId.getAndIncrement()
         try {
-            val request = JSONObject().put("id", id).put("cmd", command).toString()
+            val request = JSONObject()
+                .put("id", id)
+                .put("cmd", command)
+                .apply { if (arg != null) put("arg", arg) }
+                .toString()
             writer.write(request)
             writer.write("\n")
             writer.flush()
-            log("app| $command (#$id)")
+            log(if (arg != null) "app| $command $arg (#$id)" else "app| $command (#$id)")
         } catch (t: Throwable) {
             log("send failed: ${t.javaClass.simpleName}: ${t.message}")
             daemonIn = null
@@ -482,6 +601,7 @@ class MainActivity : Activity() {
         lastProbeAt = null
         inventory = null
         showInventory(null)
+        resetTouchUi()
         val process = daemon
         if (process == null || !process.isAlive) {
             log("daemon not running")
@@ -521,7 +641,7 @@ class MainActivity : Activity() {
             appendLine("abi       $abi")
             appendLine("page      $pageSize bytes")
             appendLine("iOS data  $ios")
-            append("launcher  ${BuildConfig.VERSION_NAME} (A6)")
+            append("launcher  ${BuildConfig.VERSION_NAME} (A7)")
         }
     }
 

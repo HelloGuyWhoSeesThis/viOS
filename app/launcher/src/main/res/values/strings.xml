@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ViOS</string>
-    <string name="subtitle">hosted XNU launcher - milestone A6 (auto-probe on start)</string>
+    <string name="subtitle">hosted XNU launcher - milestone A7 (read-only touch stream)</string>
     <string name="status_format">daemon: %1$s\n%2$s</string>
     <string name="start">Start daemon</string>
     <string name="stop">Stop daemon</string>
@@ -11,4 +11,7 @@
     <string name="copy_log">Copy log</string>
     <string name="clear">Clear log</string>
     <string name="inventory_placeholder">hardware inventory: not probed yet (start daemon)</string>
+    <string name="touch_on">Touch on (read-only)</string>
+    <string name="touch_off">Touch off</string>
+    <string name="touch_live_off">touch stream: off (read-only; Android keeps input)</string>
 </resources>

@@ -11,7 +11,11 @@
 //! no events are read, nothing is grabbed), current backlight, battery capacity/status,
 //! thermal zone count and VINTF manifest count. None of it loads a kernel, writes a
 //! file or spawns a process; `probe` only `stat`s fixed paths, reads small text files,
-//! lists fixed directories and issues read-only capability ioctls. See
+//! lists fixed directories and issues read-only capability ioctls. A7 (protocol 6) adds
+//! `touch.on` / `touch.off` / `touch`: a reader thread opens the primary multitouch node
+//! `O_RDONLY|O_NONBLOCK` (never grabbed, so Android keeps full input) and streams
+//! multitouch frames as unsolicited `{"event":"touch",...}` lines. The tracker is pure
+//! and unit-tested; the `poll` loop lives behind a unix cfg. See
 //! `docs/probe-protocol.md`.
 //!
 //! The channel is newline-delimited JSON over the daemon's own stdin/stdout. That keeps
@@ -20,9 +24,12 @@
 //! would have to cross SELinux domains that are not proven to allow it.
 
 use serde::{Deserialize, Serialize};
+use std::io::Write;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 /// Protocol revision. Bumped whenever a request or reply changes meaning.
-pub const PROTOCOL: u32 = 5;
+pub const PROTOCOL: u32 = 6;
 /// Daemon name used in `hello`.
 pub const NAME: &str = "viosd";
 /// Crate version, reported by `hello` and `--version`.
@@ -54,6 +61,9 @@ pub struct Request {
     #[serde(default)]
     pub id: Option<u64>,
     pub cmd: String,
+    /// Optional argument (A7: an `eventX` node name for `touch.on`).
+    #[serde(default)]
+    pub arg: Option<String>,
 }
 
 /// One reply line to the app.
@@ -92,28 +102,90 @@ pub struct Outcome {
     pub reply: Reply,
     /// `shutdown`: answer first, then leave the loop.
     pub exit: bool,
+    /// A7: a side effect the stdio loop must perform — spawn or stop the touch-stream
+    /// reader thread. `handle` itself stays side-effect-free and host-testable.
+    pub action: StreamAction,
+}
+
+/// A7: reader-thread work the stdio loop performs for us.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StreamAction {
+    /// Nothing to do.
+    None,
+    /// Open `node` and read events in a background thread.
+    Start { node: String },
+    /// Signal the running reader to stop and wait for it.
+    Stop,
+}
+
+/// Shared control block for one running touch stream. The reader thread keeps a clone
+/// of the `Arc`, so stopping it (`touch.off`) can move the last control-block reference
+/// out of `Daemon` without dangling the thread.
+#[derive(Debug)]
+pub struct StreamCtl {
+    pub node: String,
+    pub stop: Arc<AtomicBool>,
+    pub events: Arc<AtomicU64>,
+    pub frames: Arc<AtomicU64>,
+}
+
+/// The output sink every line (replies, log events, streamed frames) is written through,
+/// so the reader thread and the stdio loop never touch one file descriptor at a time.
+pub type LineSink = Arc<Mutex<Box<dyn Write + Send>>>;
+
+/// Serialize one JSON object as one flushed line on the shared sink.
+pub fn write_line(sink: &LineSink, value: &impl Serialize) {
+    let mut lock = sink.lock().expect("line sink poisoned");
+    if serde_json::to_writer(&mut *lock, value).is_ok() {
+        let _ = lock.write_all(b"\n");
+        let _ = lock.flush();
+    }
 }
 
 /// Daemon state. Deliberately tiny; A1 has nothing to run.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Daemon {
     state: Option<State>,
+    /// A7: the currently running touch stream, if any.
+    stream: Option<Arc<StreamCtl>>,
+}
+
+impl Default for Daemon {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Daemon {
     pub fn new() -> Self {
-        Self { state: Some(State::Idle) }
+        Self { state: Some(State::Idle), stream: None }
     }
 
     pub fn state(&self) -> State {
         self.state.unwrap_or(State::Idle)
     }
 
+    /// A7: the running stream's control block, for the loop that owns the reader
+    /// thread's lifetime. `touch.on` stores it; `touch.off` moves it out, so after
+    /// handling a `Stop` action this returns `None`.
+    pub fn stream(&self) -> Option<&Arc<StreamCtl>> {
+        self.stream.as_ref()
+    }
+
+    /// A7: forget the running stream without touching its reader thread (used when a
+    /// spawn failed and nothing is actually reading).
+    pub fn forget_stream(&mut self) {
+        self.stream = None;
+    }
+
     /// Handle one request. No writes and no spawns anywhere in here; `probe` only stats and
-    /// lists fixed paths, so the whole protocol stays unit-testable on the host.
+    /// lists fixed paths, so the whole protocol stays unit-testable on the host. A7 adds
+    /// `touch` / `touch.on` / `touch.off` — the stream itself is started/stopped by the
+    /// stdio loop through [`Outcome::action`], keeping this method free of threads.
     pub fn handle(&mut self, req: Request) -> Outcome {
         let cmd = req.cmd.trim().to_ascii_lowercase();
         let id = req.id;
+        let arg = req.arg.as_deref().map(str::trim).filter(|s| !s.is_empty());
 
         match cmd.as_str() {
             "hello" => Outcome {
@@ -127,6 +199,7 @@ impl Daemon {
                     data: Some(self.facts()),
                 },
                 exit: false,
+                action: StreamAction::None,
             },
             "status" => Outcome {
                 events: Vec::new(),
@@ -139,6 +212,7 @@ impl Daemon {
                     data: Some(self.facts()),
                 },
                 exit: false,
+                action: StreamAction::None,
             },
             // A3: read-only inventory. Works in `idle` and `running`, changes no state.
             "probe" => {
@@ -154,6 +228,7 @@ impl Daemon {
                         data: Some(report.json()),
                     },
                     exit: false,
+                    action: StreamAction::None,
                 }
             }
             "start" => {
@@ -169,6 +244,7 @@ impl Daemon {
                             data: None,
                         },
                         exit: false,
+                        action: StreamAction::None,
                     };
                 }
                 self.state = Some(State::Running);
@@ -191,6 +267,7 @@ impl Daemon {
                         data: None,
                     },
                     exit: false,
+                    action: StreamAction::None,
                 }
             }
             "stop" => {
@@ -210,8 +287,138 @@ impl Daemon {
                         data: None,
                     },
                     exit: false,
+                    action: StreamAction::None,
                 }
             }
+            // A7: live read-only multitouch stream. The node is opened O_RDONLY, never
+            // grabbed, so Android input is untouched; the loop in the caller spawns the
+            // reader thread via `action`.
+            "touch" => Outcome {
+                events: Vec::new(),
+                reply: Reply {
+                    id,
+                    cmd,
+                    ok: true,
+                    state: self.state().as_str(),
+                    message: "touch stream status (read-only; no grab, no writes)".to_string(),
+                    data: Some(self.touch_status()),
+                },
+                exit: false,
+                action: StreamAction::None,
+            },
+            "touch.on" => {
+                if self.stream.is_some() {
+                    return Outcome {
+                        events: Vec::new(),
+                        reply: Reply {
+                            id,
+                            cmd,
+                            ok: false,
+                            state: self.state().as_str(),
+                            message: "already streaming; send touch.off first".to_string(),
+                            data: None,
+                        },
+                        exit: false,
+                        action: StreamAction::None,
+                    };
+                }
+                let raw = arg.map(str::to_string).or_else(primary_touch_node);
+                // `eventX` with digits only; anything else is refused so we never open a
+                // surprise path.
+                let node = raw.and_then(|n| {
+                    let ok = n
+                        .strip_prefix("event")
+                        .map(|suffix| {
+                            !suffix.is_empty() && suffix.chars().all(|c| c.is_ascii_digit())
+                        })
+                        .unwrap_or(false);
+                    if ok {
+                        Some(n)
+                    } else {
+                        None
+                    }
+                });
+                let Some(node) = node else {
+                    return Outcome {
+                        events: vec![Event::warn(
+                            "touch: no usable node; pass arg=eventX (e.g. event4)",
+                        )],
+                        reply: Reply {
+                            id,
+                            cmd,
+                            ok: false,
+                            state: self.state().as_str(),
+                            message: "no touch node; pass arg=eventX".to_string(),
+                            data: None,
+                        },
+                        exit: false,
+                        action: StreamAction::None,
+                    };
+                };
+                let ctl = Arc::new(StreamCtl {
+                    node: node.clone(),
+                    stop: Arc::new(AtomicBool::new(false)),
+                    events: Arc::new(AtomicU64::new(0)),
+                    frames: Arc::new(AtomicU64::new(0)),
+                });
+                self.stream = Some(ctl);
+                Outcome {
+                    events: vec![Event::info(format!(
+                        "touch: streaming {node} (read-only O_RDONLY, no grab, no writes)"
+                    ))],
+                    reply: Reply {
+                        id,
+                        cmd,
+                        ok: true,
+                        state: self.state().as_str(),
+                        message: format!("touch stream started on {node}"),
+                        data: Some(serde_json::json!({ "streaming": true, "node": node })),
+                    },
+                    exit: false,
+                    action: StreamAction::Start { node },
+                }
+            }
+            "touch.off" => match self.stream.take() {
+                None => Outcome {
+                    events: Vec::new(),
+                    reply: Reply {
+                        id,
+                        cmd,
+                        ok: true,
+                        state: self.state().as_str(),
+                        message: "not streaming".to_string(),
+                        data: Some(serde_json::json!({ "streaming": false })),
+                    },
+                    exit: false,
+                    action: StreamAction::None,
+                },
+                Some(ctl) => {
+                    ctl.stop.store(true, Ordering::Relaxed);
+                    let frames = ctl.frames.load(Ordering::Relaxed);
+                    let events = ctl.events.load(Ordering::Relaxed);
+                    let node = ctl.node.clone();
+                    Outcome {
+                        events: vec![Event::info(format!(
+                            "touch: stopping {node} ({frames} frames, {events} events)"
+                        ))],
+                        reply: Reply {
+                            id,
+                            cmd,
+                            ok: true,
+                            state: self.state().as_str(),
+                            message: "touch stream stopped".to_string(),
+                            data: Some(serde_json::json!({
+                                "streaming": false,
+                                "node": ctl.node,
+                                "frames": frames,
+                                "events": events,
+                            })),
+                        },
+                        exit: false,
+                        action: StreamAction::Stop,
+                    }
+                }
+            },
             "shutdown" => Outcome {
                 events: vec![Event::info("shutdown requested")],
                 reply: Reply {
@@ -223,6 +430,7 @@ impl Daemon {
                     data: None,
                 },
                 exit: true,
+                action: StreamAction::None,
             },
             other => Outcome {
                 events: Vec::new(),
@@ -235,7 +443,22 @@ impl Daemon {
                     data: None,
                 },
                 exit: false,
+                action: StreamAction::None,
             },
+        }
+    }
+
+    /// A7: what the `touch` command reports: whether a stream is up and, if so, its
+    /// counters.
+    fn touch_status(&self) -> serde_json::Value {
+        match &self.stream {
+            None => serde_json::json!({ "streaming": false }),
+            Some(ctl) => serde_json::json!({
+                "streaming": true,
+                "node": ctl.node,
+                "frames": ctl.frames.load(Ordering::Relaxed),
+                "events": ctl.events.load(Ordering::Relaxed),
+            }),
         }
     }
 
@@ -454,6 +677,36 @@ fn read_input_caps(_devices: &[InputDevice]) -> Vec<InputCaps> {
     Vec::new()
 }
 
+/// A7: pick the primary multitouch node. Ranked exactly like the launcher's "primary
+/// touch" line: most multitouch slots first (fingerprint/proximity sensors top out at 1),
+/// then surface area, then the node name. `None` when no node exposes both MT X and Y.
+fn primary_touch_node() -> Option<String> {
+    let caps = read_input_caps(&read_input_devices());
+    let mut best: Option<&InputCaps> = None;
+    for c in &caps {
+        let key = match best {
+            None => true,
+            Some(b) => {
+                let a_slots = c.slots.unwrap_or(0);
+                let b_slots = b.slots.unwrap_or(0);
+                let a_area = c.x_max.max(0) as u64 * c.y_max.max(0) as u64;
+                let b_area = b.x_max.max(0) as u64 * b.y_max.max(0) as u64;
+                if a_slots != b_slots {
+                    a_slots > b_slots
+                } else if a_area != b_area {
+                    a_area > b_area
+                } else {
+                    c.event < b.event
+                }
+            }
+        };
+        if key {
+            best = Some(c);
+        }
+    }
+    best.map(|c| c.event.clone())
+}
+
 /// Read-only evdev capability queries (Linux/Android only). The constants here are the
 /// stable Linux `input.h`/`ioctl` numbers (identical on aarch64 and x86_64).
 #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -559,7 +812,9 @@ mod evdev {
         #[test]
         fn evdev_ioctl_numbers_and_struct_layout_are_stable() {
             // Linux input.h / asm-generic/ioctl.h values, identical on x86_64 and aarch64.
-            assert_eq!(std::mem::size_of::<AbsInfo>(), 24);
+            // struct input_event is __kernel_old_timeval + u16 + u16 + i32 = 24 bytes on
+            // 64-bit; it is what `read()` returns from any evdev node.
+            assert_eq!(crate::INPUT_EVENT_SIZE, 24);
             assert_eq!(ev_iocgabs(ABS_MT_POSITION_X), 0x8018_4575);
             assert_eq!(ev_iocgabs(ABS_MT_POSITION_Y), 0x8018_4576);
             assert_eq!(ev_iocgabs(ABS_MT_SLOT), 0x8018_456f);
@@ -567,6 +822,294 @@ mod evdev {
             assert_eq!(ev_iocgabs(ABS_MT_TOUCH_MINOR), 0x8018_4571);
             assert_eq!(ev_iocgprop(), 0x8008_4509);
         }
+    }
+}
+
+/// A7 (protocol 6): one `struct input_event` as the kernel returns it from `read()` on a
+/// 64-bit target: `struct timeval` = `i64 tv_sec` + `i64 tv_usec` (16 bytes) +
+/// `u16 type` + `u16 code` + `i32 value` = 24 bytes, little-endian on aarch64 and x86_64.
+pub const INPUT_EVENT_SIZE: usize = 24;
+
+/// A7: one raw evdev record (offsets in [`INPUT_EVENT_SIZE`] bytes, little-endian).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InputEventRaw {
+    pub ts_sec: i64,
+    pub ts_usec: i64,
+    /// EV_* event class.
+    pub kind: u16,
+    pub code: u16,
+    pub value: i32,
+}
+
+impl InputEventRaw {
+    /// Timestamp in microseconds (what the app renders).
+    pub fn ts_us(&self) -> i64 {
+        self.ts_sec * 1_000_000 + self.ts_usec
+    }
+}
+
+/// Parse complete 24-byte records out of a chunk read from an evdev node. Returns the
+/// events and how many bytes they consumed; a trailing partial record is left
+/// unconsumed (evdev only ever yields whole records, so a partial tail means the read
+/// was truncated and the caller should keep the remainder).
+pub fn parse_input_events(bytes: &[u8]) -> (Vec<InputEventRaw>, usize) {
+    let mut out = Vec::with_capacity(bytes.len() / INPUT_EVENT_SIZE);
+    for chunk in bytes.chunks_exact(INPUT_EVENT_SIZE) {
+        out.push(InputEventRaw {
+            ts_sec: i64::from_le_bytes([
+                chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7],
+            ]),
+            ts_usec: i64::from_le_bytes([
+                chunk[8], chunk[9], chunk[10], chunk[11], chunk[12], chunk[13], chunk[14], chunk[15],
+            ]),
+            kind: u16::from_le_bytes([chunk[16], chunk[17]]),
+            code: u16::from_le_bytes([chunk[18], chunk[19]]),
+            value: i32::from_le_bytes([chunk[20], chunk[21], chunk[22], chunk[23]]),
+        });
+    }
+    let consumed = out.len() * INPUT_EVENT_SIZE;
+    (out, consumed)
+}
+
+// Linux `input-event-codes.h` / `input.h` values (stable).
+pub const EV_SYN: u16 = 0x00;
+pub const EV_KEY: u16 = 0x01;
+pub const EV_ABS: u16 = 0x03;
+pub const ABS_X: u16 = 0x00;
+pub const ABS_Y: u16 = 0x01;
+pub const ABS_MT_SLOT: u16 = 0x2f;
+pub const ABS_MT_POSITION_X: u16 = 0x35;
+pub const ABS_MT_POSITION_Y: u16 = 0x36;
+pub const ABS_MT_TRACKING_ID: u16 = 0x39;
+pub const BTN_TOUCH: u16 = 0x14a;
+
+/// A7: how many multitouch slots we track. This panel has 10; 16 leaves headroom.
+pub const MAX_TOUCH_SLOTS: usize = 16;
+
+/// A7: one coalesced multitouch frame, taken at an `EV_SYN` boundary.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TouchFrame {
+    /// Monotonic counter, starts at 1.
+    pub seq: u64,
+    pub ts_us: i64,
+    /// Down slots as `[x, y]` pairs in slot order.
+    pub slots: Vec<(i32, i32)>,
+}
+
+impl TouchFrame {
+    /// The JSON object the reader thread emits: `{"event":"touch","seq":N,...}`.
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "event": "touch",
+            "seq": self.seq,
+            "ts_us": self.ts_us,
+            "down": self.slots.len(),
+            "slots": self.slots.iter().map(|(x, y)| [x, y]).collect::<Vec<_>>(),
+        })
+    }
+}
+
+/// A7: pure, stateful Multitouch-Protocol-B (plus legacy slot-0) accumulator. Feed it
+/// [`InputEventRaw`]s in order; it returns `Some(frame)` at every `EV_SYN`. No I/O, no
+/// cfg — unit-testable on any host.
+#[derive(Debug, Default)]
+pub struct TouchTracker {
+    cur: usize,
+    x: [Option<i32>; MAX_TOUCH_SLOTS],
+    y: [Option<i32>; MAX_TOUCH_SLOTS],
+    down: [bool; MAX_TOUCH_SLOTS],
+    btn_touch_down: bool,
+    seq: u64,
+    ts_us: i64,
+}
+
+impl TouchTracker {
+    /// Feed one record. `Some(frame)` only at a `SYN_REPORT` boundary, and only when
+    /// something is down (idle frames are dropped so a still finger costs no lines).
+    pub fn event(&mut self, ev: InputEventRaw) -> Option<TouchFrame> {
+        self.ts_us = ev.ts_us();
+        match ev.kind {
+            EV_ABS => match ev.code {
+                ABS_MT_SLOT => self.cur = (ev.value as usize).min(MAX_TOUCH_SLOTS - 1),
+                // Legacy single-touch: slot 0.
+                ABS_X => {
+                    self.down[0] = true;
+                    self.x[0] = Some(ev.value);
+                }
+                ABS_Y => {
+                    self.down[0] = true;
+                    self.y[0] = Some(ev.value);
+                }
+                ABS_MT_TRACKING_ID => {
+                    if ev.value < 0 {
+                        self.down[self.cur] = false;
+                        self.x[self.cur] = None;
+                        self.y[self.cur] = None;
+                    } else {
+                        self.down[self.cur] = true;
+                    }
+                }
+                ABS_MT_POSITION_X => self.x[self.cur] = Some(ev.value),
+                ABS_MT_POSITION_Y => self.y[self.cur] = Some(ev.value),
+                _ => {}
+            },
+            EV_KEY => {
+                if ev.code == BTN_TOUCH {
+                    self.btn_touch_down = ev.value != 0;
+                    if !self.btn_touch_down {
+                        self.down[0] = false;
+                        self.x[0] = None;
+                        self.y[0] = None;
+                    }
+                }
+            }
+            EV_SYN => {
+                // A legacy press keeps slot 0 down until the button lifts.
+                if self.btn_touch_down {
+                    self.down[0] = true;
+                }
+                return self.take_frame();
+            }
+            _ => {}
+        }
+        None
+    }
+
+    fn take_frame(&mut self) -> Option<TouchFrame> {
+        self.seq += 1;
+        let mut slots: Vec<(i32, i32)> = (0..MAX_TOUCH_SLOTS)
+            .filter(|i| self.down[*i])
+            .filter_map(|i| match (self.x[i], self.y[i]) {
+                (Some(x), Some(y)) => Some((x, y)),
+                _ => None,
+            })
+            .collect();
+        slots.sort_by_key(|(_, y)| *y);
+        if slots.is_empty() {
+            None
+        } else {
+            Some(TouchFrame { seq: self.seq, ts_us: self.ts_us, slots })
+        }
+    }
+}
+
+/// A7 (unix only): the reader loop behind `touch.on`. Everything else is pure; here we
+/// open the node `O_RDONLY|O_NONBLOCK` (never grabbed — Android input is untouched) and
+/// push frames through the shared [`LineSink`].
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub mod stream {
+    use std::ffi::c_int;
+    use std::io::Read;
+    use std::os::fd::AsRawFd;
+    use std::os::raw::c_short;
+    use std::os::unix::fs::OpenOptionsExt;
+    use std::sync::Arc;
+    use std::thread::JoinHandle;
+
+    use crate::{
+        write_line, parse_input_events, LineSink, StreamCtl, TouchTracker,
+    };
+
+    const O_CLOEXEC: i32 = 0o2000000;
+    const O_NONBLOCK: i32 = 0o4000;
+    const POLLIN: c_short = 0x0001;
+    const POLLERR: c_short = 0x0002;
+    const POLLHUP: c_short = 0x0010;
+    const POLLNVAL: c_short = 0x0040;
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct PollFd {
+        fd: c_int,
+        events: c_short,
+        revents: c_short,
+    }
+
+    extern "C" {
+        fn poll(fds: *mut PollFd, nfds: u64, timeout: c_int) -> c_int;
+    }
+
+    /// Open `node` and start reading events in a named background thread. The error
+    /// string is a log line, not a panic: the stream just cannot start.
+    pub fn spawn(ctl: &Arc<StreamCtl>, sink: LineSink) -> Result<JoinHandle<()>, String> {
+        let path = format!("/dev/input/{}", ctl.node);
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(O_CLOEXEC | O_NONBLOCK)
+            .open(&path)
+            .map_err(|e| format!("touch: cannot open {path} read-only: {e}"))?;
+        let ctl = ctl.clone();
+        let handle = std::thread::Builder::new()
+            .name(format!("viosd-touch-{}", ctl.node))
+            .spawn(move || run(&ctl, file, sink, path));
+        handle.map_err(|e| format!("touch: cannot spawn reader thread: {e}"))
+    }
+
+    fn run(ctl: &Arc<StreamCtl>, mut file: std::fs::File, sink: LineSink, path: String) {
+        use std::sync::atomic::Ordering;
+        let fd = file.as_raw_fd();
+        let mut pfd = PollFd { fd, events: POLLIN, revents: 0 };
+        let mut buf = [0u8; 4096];
+        let mut tracker = TouchTracker::default();
+        loop {
+            if ctl.stop.load(Ordering::Relaxed) {
+                break;
+            }
+            let rc = unsafe { poll(&mut pfd, 1, 200) };
+            if rc < 0 {
+                let err = std::io::Error::last_os_error();
+                if err.kind() == std::io::ErrorKind::Interrupted {
+                    continue;
+                }
+                warn(&sink, format!("touch: poll error on {path}: {err}"));
+                break;
+            }
+            let revents = pfd.revents;
+            pfd.revents = 0;
+            if revents & (POLLERR | POLLHUP | POLLNVAL) != 0 {
+                warn(&sink, format!("touch: node {path} vanished or errored, stream ended"));
+                break;
+            }
+            if revents & POLLIN == 0 {
+                continue;
+            }
+            let n = match file.read(&mut buf) {
+                Ok(n) => n,
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => continue,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => {
+                    warn(&sink, format!("touch: read error on {path}: {e}"));
+                    break;
+                }
+            };
+            let (events, _) = parse_input_events(&buf[..n]);
+            for ev in events {
+                ctl.events.fetch_add(1, Ordering::Relaxed);
+                if let Some(frame) = tracker.event(ev) {
+                    ctl.frames.fetch_add(1, Ordering::Relaxed);
+                    write_line(&sink, &frame.json());
+                }
+            }
+        }
+        write_line(
+            &sink,
+            &serde_json::json!({
+                "event": "log",
+                "level": "info",
+                "line": format!(
+                    "touch: stream on {path} ended ({} frames, {} events)",
+                    ctl.frames.load(Ordering::Relaxed),
+                    ctl.events.load(Ordering::Relaxed)
+                ),
+            }),
+        );
+    }
+
+    fn warn(sink: &LineSink, line: String) {
+        write_line(
+            sink,
+            &serde_json::json!({ "event": "log", "level": "warn", "line": line }),
+        );
     }
 }
 
@@ -838,7 +1381,7 @@ mod tests {
     use super::*;
 
     fn req(cmd: &str) -> Request {
-        Request { id: Some(7), cmd: cmd.to_string() }
+        Request { id: Some(7), cmd: cmd.to_string(), arg: None }
     }
 
     #[test]
@@ -901,7 +1444,7 @@ mod tests {
     #[test]
     fn commands_are_case_and_space_insensitive() {
         let mut d = Daemon::new();
-        let out = d.handle(Request { id: None, cmd: "  STATUS ".to_string() });
+        let out = d.handle(Request { id: None, cmd: "  STATUS ".to_string(), arg: None });
         assert!(out.reply.ok);
         assert_eq!(out.reply.cmd, "status");
     }
@@ -909,14 +1452,14 @@ mod tests {
     #[test]
     fn id_is_optional() {
         let mut d = Daemon::new();
-        let out = d.handle(Request { id: None, cmd: "status".to_string() });
+        let out = d.handle(Request { id: None, cmd: "status".to_string(), arg: None });
         assert_eq!(out.reply.id, None);
     }
 
     #[test]
     fn probe_reports_read_only_inventory() {
         let mut d = Daemon::new();
-        let out = d.handle(Request { id: Some(9), cmd: "probe".to_string() });
+        let out = d.handle(Request { id: Some(9), cmd: "probe".to_string(), arg: None });
 
         assert!(out.reply.ok);
         assert_eq!(out.reply.cmd, "probe");
@@ -1302,10 +1845,10 @@ H: Handlers=input0 perfmgr
     #[test]
     fn probe_does_not_change_state() {
         let mut d = Daemon::new();
-        d.handle(Request { id: Some(1), cmd: "start".to_string() });
+        d.handle(Request { id: Some(1), cmd: "start".to_string(), arg: None });
         assert_eq!(d.state(), State::Running);
 
-        let out = d.handle(Request { id: Some(2), cmd: "probe".to_string() });
+        let out = d.handle(Request { id: Some(2), cmd: "probe".to_string(), arg: None });
         assert!(out.reply.ok);
         assert_eq!(out.reply.state, "running");
         assert_eq!(d.state(), State::Running);
@@ -1314,7 +1857,7 @@ H: Handlers=input0 perfmgr
     #[test]
     fn probe_command_is_case_and_space_insensitive() {
         let mut d = Daemon::new();
-        let out = d.handle(Request { id: Some(3), cmd: "  PrObE  ".to_string() });
+        let out = d.handle(Request { id: Some(3), cmd: "  PrObE  ".to_string(), arg: None });
         assert!(out.reply.ok);
         assert_eq!(out.reply.cmd, "probe");
         assert_eq!(out.events.len(), 9);

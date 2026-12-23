@@ -123,6 +123,37 @@
         android:orientation="horizontal">
 
         <Button
+            android:id="@+id/touch_on"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/touch_on" />
+
+        <Button
+            android:id="@+id/touch_off"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/touch_off" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/touch_live"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="8dp"
+        android:background="@color/panel"
+        android:fontFamily="monospace"
+        android:textColor="@color/ink"
+        android:textSize="12sp"
+        android:text="@string/touch_live_off" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
             android:id="@+id/clear"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

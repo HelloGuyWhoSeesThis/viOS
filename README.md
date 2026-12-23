@@ -21,7 +21,8 @@ of being flashed as a boot image or run in a software CPU emulator.
 | Launcher A2/A3 | **works on the phone (stub only; unprivileged and rooted)** | [`docs/app-milestone-a3.md`](docs/app-milestone-a3.md) — `0.2.0-a3` (CI run `51151713938`) installed on V2440; unprivileged fallback verified (`uid=10715`, `u:r:untrusted_app:s0:…`), rooted launch after KazeSU grant verified (`uid=0`, `u:r:ksu:s0`, pid 16733); read-only probe (5 lines), Copy log toast and clean Stop (`daemon exited (code 0)`, no orphan) captured |
 | Launcher A4 | **works on the phone (stub only; rooted)** | [`docs/app-milestone-a4.md`](docs/app-milestone-a4.md) — `0.3.0-a4` (CI run `51396246785`, versionCode 4, sha256 `807587f9…445fd4`) installed in place; fixes A3 probe reply blanking pid to `0`; adds Status button; daemon 0.2.0 / protocol 4 extends read-only probe with `input_nodes`, parsed `input_devices` (8 devices), binder/ashmem/config presence, `backlight_max=3515` (7 probe lines); rooted start/Status/Probe/Stop verified, no orphan, no `FATAL EXCEPTION`. Residue (fixed in A5): `selinux_context` JSON had trailing `\u0000` |
 | Launcher A5 | **works on the phone (stub only; rooted)** | [`docs/app-milestone-a5.md`](docs/app-milestone-a5.md) — `0.4.0-a5` (CI run `51400875652`, versionCode 5, sha256 `521c23eb…c5d92`) installed in place; daemon `0.3.0` / protocol 5: NUL-trimmed `selinux_context`, read-only `input_caps` (4 devices), `backlight_brightness`, `battery_capacity`/`battery_status`, `thermal_zones=37`, `vintf_manifests=36` (9 probe lines); rooted start/Probe/Stop verified, no orphan, no `FATAL EXCEPTION`; kernel `INPUT_PROP_DIRECT` discrepancy noted |
-| Launcher A6 | **pending CI/APK install on the phone** | [`docs/app-milestone-a6.md`](docs/app-milestone-a6.md) - `0.4.0-a6` / daemon `0.3.0` / protocol 5: auto-probe on first successful `start` so inventory appears without pressing Probe; probe freshness (`probed HH:MM:SS.SSS`) in status line; no daemon changes |
+| Launcher A6 | **works on the phone (stub only; rooted)** | [`docs/app-milestone-a6.md`](docs/app-milestone-a6.md) — `0.4.0-a6` (CI run `51416152515`, versionCode 6, sha256 `d1977e4f…`, `lastUpdateTime=2026-12-23 21:18:52`) installed in place; auto-probe fired on start (`probed 21:19:27.772`), inventory panel populated (battery 72% Charging, bl 1124/3515, tz 37, vintf 36, `touch: event4 vivo_ts 10799x23999 slots=10`, `gpu: mali0 yes, card0 yes`, `ipc: dma_heap_system yes`); no daemon changes |
+| Launcher A7 | **host checks done; pending CI/APK install on the phone** | [`docs/app-milestone-a7.md`](docs/app-milestone-a7.md) — `0.5.0-a7` (versionCode 7) + daemon `0.4.0` / protocol 6: read-only multitouch stream (`touch.on`/`touch.off`/`touch`; reader thread, protocol-B tracker, unsolicited `{"event":"touch"}` frames, no grab, clean stop/join); launcher Touch on/off buttons + live readout (frames not logged per-frame); 18 host unit tests + 24-check self-test + `cargo check --target aarch64-linux-android` clean; protocol-6 schema in [`docs/probe-protocol.md`](docs/probe-protocol.md) |
 | Read-only hardware/bridge inventory (M0) | **captured as root (read-only)** | [`docs/hw-inventory-v2440.md`](docs/hw-inventory-v2440.md) — kernel/config flags, `/dev` nodes, DRM connector (`connected`, `enabled`, `dpms On`, modes `1080x2392`), 8 evdev input devices (`event4 vivo_ts`), backlight `lcd-backlight` max 3515, battery/thermal, VINTF HAL list |
 | M3 bridge survey (read-only/passive) | **done with OneiOS 0.1.114 tools** | [`docs/m3-bridge-survey-v2440.md`](docs/m3-bridge-survey-v2440.md) — `bridgectl host/treble/cpu/gunyah`, `batteryctl` (works: AIDL health + sysfs), `thermalctl` (sysfs fallback, 12 zones), `brightctl inspect` (LEDs-path miss; no write test), `wifictl status/p2p` (AIDL supplicant works; HIDL `IWifi` lookup fails), haptics inspect only (AIDL v2 caps `0x0`), `gpuctl nodes` (no kgsl/udmabuf; dma_heap/system opens), `getevent -lp` `event4` (10 slots, X 0..10799, Y 0..23999, DIRECT); no hardware PAC, no Gunyah/KVM/QRTR; no HAL actuation, no KMS/evdev writes |
 | XNU build / `xnuhost` bring-up | not started | — |
@@ -56,8 +57,8 @@ No `fastboot`, no recovery, no `adb remount`, no repartitioning, no replaced ven
 ## Repository layout
 
 ```
-app/                     Android launcher (Kotlin, com.vios.launcher, milestone A4)
-daemon/                  viosd 0.2.0, the Rust daemon (A4: protocol 4 read-only stdio JSON inventory probe, KazeSU uid/context)
+app/                     Android launcher (Kotlin, com.vios.launcher, milestone A7)
+daemon/                  viosd 0.4.0, the Rust daemon (A7: protocol 6 read-only stdio JSON inventory probe + read-only multitouch stream, KazeSU uid/context)
 runtime/gles-test/       Rust EGL/GLES 3.1 render + readback test (host graphics sanity)
 runtime/display-test/    Rust DRM test (display-test, diag) and the read-only C probe
                          src/diag-readonly.c — documented read-only DRM queries only
@@ -77,7 +78,7 @@ is required if you use CI.
 - Artifacts: `display-test-aarch64-android`, `gles-test-aarch64-android`,
   `diag-readonly-aarch64-android` (30-day retention)
 - Launcher workflow: [`.github/workflows/build-app-v2440.yml`](.github/workflows/build-app-v2440.yml)
-  — artifact `vios-launcher-a6-debug-apk`, signed with a project debug key (`CN=ViOS debug`)
+  — artifact `vios-launcher-a7-debug-apk`, signed with a project debug key (`CN=ViOS debug`)
   so `adb install -r` updates install in place across CI runs; contains `libviosd.so`
 
 Locally, with Rust and the Android NDK:

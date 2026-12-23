@@ -4,15 +4,24 @@
 //! A1 scope: one newline-delimited JSON request per line on stdin, one JSON line per
 //! reply or event on stdout, and an exit when stdin closes. A5 adds read-only probe
 //! queries (small text files, directory listings, and evdev capability ioctls on an
-//! O_RDONLY fd; no events read, nothing grabbed). Nothing else happens - no kernel, no
-//! file write, no root request. See `docs/probe-protocol.md`.
+//! O_RDONLY fd; no events read, nothing grabbed). A7 adds a read-only multitouch stream:
+//! `touch.on` / `touch.off` / `touch` run a background reader thread that polls the
+//! node and emits `{"event":"touch",...}` frames on the same stdout; the node is never
+//! grabbed, so Android input is untouched. Nothing else happens - no kernel, no file
+//! write, no root request. See `docs/probe-protocol.md`.
 //!
 //! Exit codes: 0 clean (shutdown command or stdin closed), 1 self-test failed,
 //! 2 usage error.
 
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead};
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 
-use viosd::{Daemon, Event, Request, NAME, PROTOCOL, VERSION};
+use viosd::{
+    write_line, Daemon, Event, LineSink, Request, StreamAction, ABS_MT_POSITION_X,
+    ABS_MT_POSITION_Y, ABS_MT_SLOT, ABS_MT_TRACKING_ID, EV_ABS, EV_SYN, INPUT_EVENT_SIZE,
+    InputEventRaw, TouchTracker, NAME, PROTOCOL, VERSION,
+};
 
 /// Refuse absurd request lines instead of buffering them.
 const MAX_LINE: usize = 64 * 1024;
@@ -59,19 +68,30 @@ fn run_stdio() -> i32 {
 
     let stdin = io::stdin();
     let mut input = stdin.lock();
-    let stdout = io::stdout();
-    let mut output = stdout.lock();
+    // Every output line (replies, log events, streamed touch frames) goes through this
+    // one mutex-guarded `LineWriter`, so the main loop and the reader thread never write
+    // to the same descriptor at the same time. A `LineWriter` flushes each JSON line as
+    // soon as it is written, so the app sees frames in near real time.
+    let sink: LineSink =
+        Arc::new(Mutex::new(Box::new(io::LineWriter::new(io::stdout()))));
     let mut daemon = Daemon::new();
     let mut line = String::new();
+    // A7: the running reader thread. Always declared; on a host no thread is ever
+    // spawned (there is no /dev/input), so it stays `None`.
+    let mut reader: Option<std::thread::JoinHandle<()>> = None;
 
     loop {
         match read_line_bounded(&mut input, &mut line) {
             Ok(LineRead::Eof) => {
                 eprintln!("{NAME}: stdin closed, exiting");
+                stop_touch_stream(&mut daemon, &mut reader, &sink);
                 return 0;
             }
             Ok(LineRead::TooLong) => {
-                emit(&mut output, &Event::warn("request line too long, ignored"));
+                write_line(
+                    &sink,
+                    &Event::warn("request line too long, ignored"),
+                );
                 continue;
             }
             Ok(LineRead::Line) => {}
@@ -89,22 +109,78 @@ fn run_stdio() -> i32 {
         let request: Request = match serde_json::from_str(trimmed) {
             Ok(request) => request,
             Err(err) => {
-                emit(&mut output, &Event::warn(format!("bad request: {err}")));
+                write_line(&sink, &Event::warn(format!("bad request: {err}")));
                 continue;
             }
         };
 
         let outcome = daemon.handle(request);
+
+        // A7: act on the stream side effect before emitting the reply, so a failed
+        // spawn is logged before the app is told the stream started.
+        match outcome.action {
+            StreamAction::Start { .. } => {
+                #[cfg(any(target_os = "linux", target_os = "android"))]
+                if let Some(ctl) = daemon.stream() {
+                    match viosd::stream::spawn(ctl, sink.clone()) {
+                        Ok(handle) => {
+                            reader = Some(handle);
+                        }
+                        Err(msg) => {
+                            write_line(&sink, &Event::warn(msg));
+                            daemon.forget_stream();
+                        }
+                    }
+                }
+            }
+            StreamAction::Stop => {
+                // `handle` already took the control block and set the stop flag; just
+                // wait for the reader to finish so its final line lands before the reply.
+                #[cfg(any(target_os = "linux", target_os = "android"))]
+                if let Some(handle) = reader.take() {
+                    let _ = handle.join();
+                }
+            }
+            StreamAction::None => {}
+        }
+
         for event in &outcome.events {
-            emit(&mut output, event);
+            write_line(&sink, event);
         }
-        if write_json(&mut output, &outcome.reply).is_err() {
-            return 1;
-        }
+        write_line(&sink, &outcome.reply);
         if outcome.exit {
+            stop_touch_stream(&mut daemon, &mut reader, &sink);
             return 0;
         }
     }
+}
+
+/// A7: stop a running touch stream before the process goes away. `touch.off` already
+/// handles the requested stop; this covers `shutdown` and stdin EOF while streaming.
+/// On a host no thread was ever spawned, so it is a no-op apart from clearing state.
+fn stop_touch_stream(
+    daemon: &mut Daemon,
+    reader: &mut Option<std::thread::JoinHandle<()>>,
+    sink: &LineSink,
+) {
+    if let Some(ctl) = daemon.stream() {
+        // No explicit `touch.off` was issued, so flip the flag ourselves and log it the
+        // same way the loop would.
+        write_line(
+            sink,
+            &Event::info(format!(
+                "touch: stopping {} (process exit; {} frames, {} events)",
+                ctl.node,
+                ctl.frames.load(Ordering::Relaxed),
+                ctl.events.load(Ordering::Relaxed)
+            )),
+        );
+        ctl.stop.store(true, Ordering::Relaxed);
+    }
+    if let Some(handle) = reader.take() {
+        let _ = handle.join();
+    }
+    daemon.forget_stream();
 }
 
 /// What one line read produced.
@@ -168,16 +244,6 @@ fn read_line_bounded(reader: &mut impl BufRead, out: &mut String) -> io::Result<
     }
 }
 
-fn emit(output: &mut impl Write, event: &Event) {
-    let _ = write_json(output, event);
-}
-
-fn write_json(output: &mut impl Write, value: &impl serde::Serialize) -> io::Result<()> {
-    serde_json::to_writer(&mut *output, value)?;
-    output.write_all(b"\n")?;
-    output.flush()
-}
-
 fn print_help() {
     println!(
         "{NAME} {VERSION} - ViOS daemon (protocol {PROTOCOL})
@@ -197,12 +263,15 @@ Protocol: one JSON object per line in, one JSON object per line out.
   -> {{\"id\":3,\"cmd\":\"stop\"}}      <- a reply with \"state\":\"idle\"
   -> {{\"id\":4,\"cmd\":\"status\"}}    <- a reply carrying the facts
   -> {{\"id\":5,\"cmd\":\"probe\"}}     <- read-only inventory, state unchanged
-  -> {{\"id\":6,\"cmd\":\"shutdown\"}}  <- a reply, then exit 0
+  -> {{\"id\":6,\"cmd\":\"touch.on\",\"arg\":\"event4\"}} <- stream started; {0} frames follow
+  -> {{\"id\":7,\"cmd\":\"touch\"}}     <- stream status (node, frame/event counters)
+  -> {{\"id\":8,\"cmd\":\"touch.off\"}}  <- stream stopped, counters in the reply
+  -> {{\"id\":9,\"cmd\":\"shutdown\"}}  <- a reply, then exit 0
 
-Milestones A1-A5 are a stub: start/stop change a state word; probe only stats, reads small
-text files, lists fixed paths and queries evdev capabilities with read-only ioctls (no
-events read, nothing grabbed, nothing written). No XNU is loaded, no file is written, no
-root is requested."
+A7 streaming is read-only: the node is opened O_RDONLY and never grabbed, so Android
+keeps full input while the daemon observes multitouch frames. No XNU is loaded, no file
+is written, no root is requested.",
+        "{\"event\":\"touch\",...}"
     );
 }
 
@@ -217,7 +286,7 @@ fn self_test() -> i32 {
         }
     };
 
-    let hello = daemon.handle(Request { id: Some(1), cmd: "hello".to_string() });
+    let hello = daemon.handle(Request { id: Some(1), cmd: "hello".to_string(), arg: None });
     check("hello replies ok", hello.reply.ok);
     check("hello echoes the id", hello.reply.id == Some(1));
     check("hello starts idle", hello.reply.state == "idle");
@@ -230,19 +299,19 @@ fn self_test() -> i32 {
         facts["selinux_context"].as_str().map(|s| !s.contains('\0')).unwrap_or(true),
     );
 
-    let start = daemon.handle(Request { id: Some(2), cmd: "start".to_string() });
+    let start = daemon.handle(Request { id: Some(2), cmd: "start".to_string(), arg: None });
     check("start replies ok", start.reply.ok);
     check("start moves to running", start.reply.state == "running");
     check("start logs that it is a stub", start.events.iter().any(|e| e.line.contains("stub")));
 
-    let stop = daemon.handle(Request { id: Some(3), cmd: "stop".to_string() });
+    let stop = daemon.handle(Request { id: Some(3), cmd: "stop".to_string(), arg: None });
     check("stop replies ok", stop.reply.ok);
     check("stop returns to idle", stop.reply.state == "idle");
 
-    let unknown = daemon.handle(Request { id: Some(4), cmd: "boot-ios".to_string() });
+    let unknown = daemon.handle(Request { id: Some(4), cmd: "boot-ios".to_string(), arg: None });
     check("unknown command is refused", !unknown.reply.ok && !unknown.exit);
 
-    let probe = daemon.handle(Request { id: Some(5), cmd: "probe".to_string() });
+    let probe = daemon.handle(Request { id: Some(5), cmd: "probe".to_string(), arg: None });
     check(
         "probe is read-only and leaves state idle",
         probe.reply.ok
@@ -250,8 +319,98 @@ fn self_test() -> i32 {
             && probe.reply.data.as_ref().and_then(|d| d["read_only"].as_bool()) == Some(true),
     );
 
-    let shutdown = daemon.handle(Request { id: Some(6), cmd: "shutdown".to_string() });
+    // A7: the touch stream commands. `touch` is a status query; `touch.on` with an
+    // explicit node returns a Start action (the loop, not handle, spawns the thread, so
+    // the self-test runs identically on a host with no /dev/input).
+    let status = daemon.handle(Request { id: Some(7), cmd: "touch".to_string(), arg: None });
+    check(
+        "touch status shows not streaming",
+        status.reply.ok
+            && status
+                .reply
+                .data
+                .as_ref()
+                .and_then(|d| d["streaming"].as_bool())
+                == Some(false),
+    );
+
+    let on =
+        daemon.handle(Request { id: Some(8), cmd: "touch.on".to_string(), arg: Some("event4".to_string()) });
+    check(
+        "touch.on returns a Start action for the node",
+        on.reply.ok && on.action == StreamAction::Start { node: "event4".to_string() },
+    );
+
+    let on_again =
+        daemon.handle(Request { id: Some(9), cmd: "touch.on".to_string(), arg: None });
+    check("second touch.on is refused", !on_again.reply.ok);
+
+    let off = daemon.handle(Request { id: Some(10), cmd: "touch.off".to_string(), arg: None });
+    check(
+        "touch.off returns a Stop action and reports zero frames",
+        off.reply.ok
+            && matches!(off.action, StreamAction::Stop)
+            && off.reply.data.as_ref().and_then(|d| d["streaming"].as_bool()) == Some(false),
+    );
+
+    let shutdown = daemon.handle(Request { id: Some(6), cmd: "shutdown".to_string(), arg: None });
     check("shutdown replies before exiting", shutdown.reply.ok && shutdown.exit);
+
+    // A7: the pure tracker. Protocol B: slot 0 pressed, moved, then lifted. Idle frames
+    // (nothing down) are dropped, so 9 of the 10 reports carry a frame.
+    let mut tracker = TouchTracker::default();
+    let ev = |sec: i64, us: i64, kind: u16, code: u16, value: i32| InputEventRaw {
+        ts_sec: sec,
+        ts_usec: us,
+        kind,
+        code,
+        value,
+    };
+    let mut frames = 0usize;
+    let mut first: Option<(i32, i32)> = None;
+    for i in 0u64..10 {
+        let t = i as i64;
+        tracker.event(ev(t, 0, EV_ABS, ABS_MT_SLOT, 0));
+        if i == 0 {
+            tracker.event(ev(t, 1, EV_ABS, ABS_MT_TRACKING_ID, 42));
+            tracker.event(ev(t, 2, EV_ABS, ABS_MT_POSITION_X, 500));
+            tracker.event(ev(t, 3, EV_ABS, ABS_MT_POSITION_Y, 300));
+        }
+        if i == 9 {
+            tracker.event(ev(t, 9, EV_ABS, ABS_MT_TRACKING_ID, -1));
+        }
+        if let Some(frame) = tracker.event(ev(t, 99, EV_SYN, 0, 0)) {
+            frames += 1;
+            if first.is_none() {
+                first = frame.slots.first().copied();
+            }
+        }
+    }
+    check("tracker emits a frame while the finger is down", frames == 9);
+    check(
+        "tracker frames carry the slot position",
+        first.is_some_and(|(x, y)| x == 500 && y == 300),
+    );
+    // A7: the byte parser. Two 24-byte records plus a 3-byte partial tail.
+    let mut bytes = Vec::new();
+    let mut push = |sec: i64, usec: i64, kind: u16, code: u16, value: i32| {
+        bytes.extend_from_slice(&sec.to_le_bytes());
+        bytes.extend_from_slice(&usec.to_le_bytes());
+        bytes.extend_from_slice(&kind.to_le_bytes());
+        bytes.extend_from_slice(&code.to_le_bytes());
+        bytes.extend_from_slice(&value.to_le_bytes());
+    };
+    push(1, 2, EV_ABS, ABS_MT_SLOT, 0);
+    push(1, 3, EV_SYN, 0, 0);
+    bytes.extend_from_slice(&[0u8; 3]); // partial third record
+    let (events, consumed) = viosd::parse_input_events(&bytes);
+    check("parser decodes whole records only", events.len() == 2 && consumed == 2 * INPUT_EVENT_SIZE);
+    check(
+        "parsed records keep their fields",
+        events.first().is_some_and(|e| {
+            e.kind == EV_ABS && e.code == ABS_MT_SLOT && e.value == 0 && e.ts_us() == 1_000_002
+        }),
+    );
 
     let json = serde_json::to_string(&shutdown.reply).unwrap_or_default();
     check("replies serialize as one line", !json.contains('\n') && json.starts_with('{'));
