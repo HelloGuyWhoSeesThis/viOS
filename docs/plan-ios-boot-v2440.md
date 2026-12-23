@@ -330,11 +330,16 @@ the backlight max). Key facts for the plan:
   camera 2.6, …) plus AIDL composer3 v1, light v2, vibrator v2, power v3, health v1,
   sensors v1, wifi supplicant/hostapd, fingerprint v2, usb v1.
 
-Status: **M0 inventory captured**; **M3 bridge tools not yet run**; **no KMS write, no evdev
-open, no GPU context, no kernel load** attempted. Next safe work: run the existing bridge
-tools as root (read-only/benign calls only) for the M3 table, then read-only evdev
-capabilities for `event4`. Any DRM/KMS modeset/page-flip or kernel module load still needs
-explicit owner approval first.
+Status: **M0 inventory captured**; **M3 bridge survey done** read-only/passive with OneiOS
+0.1.114 tools (`docs/m3-bridge-survey-v2440.md`): `hw-backend=treble` recommended
+(battery via AIDL health works, thermal falls back to sysfs, haptics AIDL v2 caps `0x0`),
+no Gunyah/KVM, no `kgsl-3d0`/`udmabuf` (GPU 2D-first), `brightctl` misses the
+`lcd-backlight` LEDs path, QRTR absent, `wifictl status/p2p` work via AIDL supplicant,
+`getevent -lp event4` read `INPUT_PROP_DIRECT` + 10 MT slots + X 10799 / Y 23999.
+`bridgectl cpu` reports `isa=armv8.1/8.2-nopac`: **no hardware PAC**, so M4 needs an
+arm64 iOS image (e.g. 16.5 20F66) or PAC-lowered userland. No KMS write, no evdev event
+read/grab, no GPU context, no kernel load attempted. Any DRM/KMS modeset/page-flip or
+kernel module load still needs explicit owner approval first.
 
 ### A3/A4 launcher status
 

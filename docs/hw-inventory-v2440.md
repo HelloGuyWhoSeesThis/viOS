@@ -12,9 +12,12 @@ mounted. Scratch scripts were the only files placed in `/data/local/tmp` and wer
 after capture.
 
 > **Facts vs unknowns.** Everything below is what a command printed on the phone on
-> 2026-12-23. "Present" or "declared" is not "usable": none of the bridge tools
-> (`brightctl`, `batteryctl`, `thermalctl`, `sensorctl`, `wifictl`, `bridgectl`) has been
-> run against these paths yet. That is Milestone M3 work.
+> 2026-12-23. "Present" or "declared" is not "usable". This pass was the M0 inventory; the
+> M3 bridge tools were run afterwards in read-only/passive mode and are recorded in
+> [`docs/m3-bridge-survey-v2440.md`](m3-bridge-survey-v2440.md) (battery works via AIDL
+> health on treble; thermal falls back to sysfs; brightctl misses the LEDs backlight
+> path; QRTR/Gunyah/udmabuf absent; touch `event4` capabilities read; no active HAL
+> actuation).
 
 ---
 
@@ -157,20 +160,23 @@ in this survey.
 
 ---
 
-## 6. Preliminary M3 bridge picture (read-only, nothing run yet)
+## 6. Preliminary M3 bridge picture (M0 pass; M3 results in the survey doc)
 
 | Bridge | What the phone exposes | Status / next check |
 |---|---|---|
-| brightness | `/sys/class/leds/lcd-backlight` (max 3515), AIDL `android.hardware.light` v2, AIDL `vendor.vivo.hardware.vlight`, HIDL `vendor.vivo.hardware.lcmctl` | paths exist; `brightctl`/tool test not run |
-| battery/health | `/sys/class/power_supply/battery/*`, `/sys/class/power_supply/mtk*`, AIDL `android.hardware.health` v1 | sysfs readable as root; `batteryctl` not run |
-| thermal | 37 thermal zones, HIDL `android.hardware.thermal` 1.0/2.0 | zone names/types not yet read; `thermalctl` not run |
-| sensors | AIDL `android.hardware.sensors` v1 multi-HAL, vendor sensorfactory | HAL declared; `sensorctl` not run |
-| touch | evdev `event4` (`vivo_ts`), `event3` (`vivo_ts_fp`), nodes `root:input 0660` | candidate primary `event4`; evdev read test still open |
-| wifi | `wlan0`, HIDL `android.hardware.wifi` 1.6, AIDL supplicant/hostapd | HAL mix; `wifictl` not run |
-| audio | HIDL audio 7.1 + effect 7.0, headset-jack input `event2` | HAL declared; no AAudio test run |
+| brightness | `/sys/class/leds/lcd-backlight` (max 3515), AIDL `android.hardware.light` v2, AIDL `vendor.vivo.hardware.vlight`, HIDL `vendor.vivo.hardware.lcmctl` | **M3:** `brightctl inspect` looks only in `/sys/class/backlight` (empty here) and prints `no readable named backlight nodes`; `bridgectl treble` finds the LEDs path. Needs LEDs-path variant |
+| battery/health | `/sys/class/power_supply/battery/*`, `/sys/class/power_supply/mtk*`, AIDL `android.hardware.health` v1 | **M3:** `batteryctl` works in `treble` (AIDL health) and `samsung` (sysfs) modes, e.g. `63% … temp=221 voltage=4011 mV cycles=215` |
+| thermal | 37 thermal zones, HIDL `android.hardware.thermal` 1.0/2.0 (no AIDL `IThermal/default`) | **M3:** `thermalctl` treble lookup fails, falls back to sysfs (`12 treble zones`, `soc 26.8 C`, `battery 22.1 C`, nominal) |
+| sensors | AIDL `android.hardware.sensors` v1 multi-HAL, vendor sensorfactory; no QRTR in kernel | **M3:** `sensorctl qrtr` fails (`AF_QIPCRTR` unsupported); `sensorctl stream` (active) not run |
+| touch | evdev `event4` (`vivo_ts`), `event3` (`vivo_ts_fp`), nodes `root:input 0660` | **M3:** `getevent -lp` as root (capability query only) → `event4` `INPUT_PROP_DIRECT`, 10 MT slots, X 0..10799, Y 0..23999, `ABS_MT_TOUCH_MAJOR/MINOR` 0..31 |
+| wifi | `wlan0`, HIDL `android.hardware.wifi` 1.6, AIDL supplicant/hostapd | **M3:** `wifictl status` and `p2p` work (AIDL supplicant; station not joined; no Wonder/monitor; AWDL vendor action frames report send/receive yes); `chip status` fails on HIDL `IWifi` lookup |
+| audio | HIDL audio 7.1 + effect 7.0, headset-jack input `event2` | HAL declared; no AAudio test run (active) |
 | display | `/dev/dri/card0` (`system:system`), DSI connected/enabled, modes 4× `1080x2392`, AIDL composer3 v1, HIDL allocator/mapper 4.0 | read-only probe only; any KMS modeset/page-flip write needs explicit owner yes |
-| GPU | `/dev/mali0` present, vendor Vulkan HAL + `libGLESv2`, no `renderD128`, no `udmabuf`, `dma_heap/system` present, `unprivileged_userfaultfd=0` | 2D-first plan unchanged; no GPU context attempted |
+| GPU | `/dev/mali0` present, vendor Vulkan HAL + `libGLESv2`, no `renderD128`, no `udmabuf`, `dma_heap/system` present, `unprivileged_userfaultfd=0` | **M3:** `gpuctl nodes` → `/dev/kgsl-3d0` and `/dev/udmabuf` missing, `/dev/dma_heap/system` opens; 2D-first plan unchanged; no GPU context/submit attempted |
 
+The full M3 outputs and the extra findings (`bridgectl host/treble/cpu/gunyah`,
+haptics inspect, no hardware PAC → arm64 iOS / PAC-lowered userland) are in
+[`docs/m3-bridge-survey-v2440.md`](m3-bridge-survey-v2440.md).
 The root daemon's A4 `probe` (`docs/probe-protocol.md`) exposes a JSON/log subset of this
 inventory directly from the app, including `input_nodes`, parsed `input_devices`,
 `backlight_max`, binder/ashmem/config presence, DRM/dma-heap/Vulkan paths and
@@ -182,10 +188,12 @@ inventory directly from the app, including `input_nodes`, parsed `input_devices`
 
 1. Query panel modes/timings through DRM properties or panel driver source (sysfs `modes`
    returned only `1080x2392`).
-2. Run the existing OneiOS host-side bridge tools as root for the M3 table
-   (`brightctl`, `batteryctl`, `thermalctl`, `sensorctl`, `wifictl`, `bridgectl`, touch
-   evdev probe) — not done in this pass.
+2. ~~Run the existing OneiOS host-side bridge tools as root for the M3 table~~ — done
+   read-only/passive in `docs/m3-bridge-survey-v2440.md`.
 3. Read `/sys/class/thermal/thermal_zone*/type` and sensor HAL lists when building the
    thermal/sensor bridge.
-4. Add a read-only evdev capability read (`EVIOCGBIT`/`EVIOCGABS` via `getevent -lp` or a
-   Rust ioctl tool) before any event read; opening `event4` is planned Phase 2b work.
+4. ~~Add a read-only evdev capability read (`EVIOCGBIT`/`EVIOCGABS`)~~ — done via
+   `getevent -lp` for `event4`/`event3`; opening and *reading* event streams (`event4`)
+   remains Phase 2b work.
+5. `brightctl` LEDs-backlight variant and (if needed) HIDL thermal path are upstream
+   fork follow-ups; see the M3 survey section 3.
