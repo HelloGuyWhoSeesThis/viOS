@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ViOS</string>
-    <string name="subtitle">hosted XNU launcher - milestone A5 (read-only stub)</string>
+    <string name="subtitle">hosted XNU launcher - milestone A6 (auto-probe on start)</string>
     <string name="status_format">daemon: %1$s\n%2$s</string>
     <string name="start">Start daemon</string>
     <string name="stop">Stop daemon</string>

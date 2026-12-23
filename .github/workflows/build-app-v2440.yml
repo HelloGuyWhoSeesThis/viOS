@@ -1,15 +1,16 @@
 name: Build ViOS launcher (V2440)
 
-# Milestone A5: the Kotlin launcher plus the Rust daemon (`viosd`), packaged together.
+# Milestone A6: the Kotlin launcher plus the Rust daemon (`viosd`), packaged together.
 #
 #   viosd             cross-compiled for aarch64-linux-android, installed as
 #                     app/launcher/src/main/jniLibs/arm64-v8a/libviosd.so
 #   launcher-debug.apk the debug APK carrying it
 #
-# A5 is a read-only stub: probe stats/reads fixed paths and small proc/sys text files and
-# queries evdev touch capabilities with read-only ioctls on O_RDONLY fds (no events read,
-# nothing grabbed, nothing written). The APK is signed with the project debug key
-# when the keystore secrets are present (otherwise the runner's throwaway key).
+# A6 (daemon 0.3.0, protocol 5) adds A5's read-only probe plus auto-probe on start:
+# the launcher arms a one-shot read-only probe when the daemon successfully starts,
+# so the hardware inventory (input caps, backlight, battery, thermal zones, VINTF
+# manifests) appears immediately without pressing the Probe button. The stub still
+# loads nothing and writes no file.
 
 on:
   workflow_dispatch:
@@ -117,7 +118,7 @@ jobs:
       - name: Upload the APK
         uses: actions/upload-artifact@v4
         with:
-          name: vios-launcher-a5-debug-apk
+          name: vios-launcher-a6-debug-apk
           path: |
             app/launcher/build/outputs/apk/debug/launcher-debug.apk
             apk-SHA256SUMS

@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * ViOS launcher, milestone A5.
+ * ViOS launcher, milestone A6.
  *
  * The app spawns `libviosd.so` (the Rust daemon, packaged in jniLibs), speaks newline
  * delimited JSON with it over the child's stdin/stdout and shows what comes back.
@@ -38,7 +38,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * extending the read-only probe with input/binder/backlight inventory. A5 (daemon 0.3.0,
  * protocol 5) trims the NUL off the reported SELinux context and adds read-only
  * touch-axis caps, current backlight, battery, thermal-zone and VINTF counts to the
- * probe. The stub still loads nothing and writes no file.
+ * probe. A6 auto-runs probe when the daemon enters `running` state, so the inventory
+ * is shown immediately after start without pressing the Probe button. The stub still
+ * loads nothing and writes no file.
  */
 class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
@@ -62,12 +64,15 @@ class MainActivity : Activity() {
     @Volatile private var daemonIn: BufferedWriter? = null
     @Volatile private var handshakeSeen = false
     @Volatile private var suppressFallback = false
+    @Volatile private var autoProbeRequested = false
 
     // Last identity reported by a reply that carried the full facts (hello/status).
     private var knownPid: Int? = null
     private var knownUid: String? = null
     private var knownRooted = false
     private var knownContext: String? = null
+    private var lastProbeAt: String? = null
+    private var lastState = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,7 +92,7 @@ class MainActivity : Activity() {
 
         factsView.text = deviceFacts()
         setState("not running", "press Start")
-        log("ViOS launcher, milestone A5")
+        log("ViOS launcher, milestone A6")
         log("stub: no XNU, no image set, no device access, nothing flashed")
 
         startButton.setOnClickListener { startDaemon() }
@@ -142,10 +147,15 @@ class MainActivity : Activity() {
 
         handshakeSeen = false
         suppressFallback = false
+        // Arm the A6 auto-probe: the first successful `start` reply triggers one read-only
+        // probe so the inventory shows without pressing the Probe button.
+        autoProbeRequested = true
         knownPid = null
         knownUid = null
         knownRooted = false
         knownContext = null
+        lastProbeAt = null
+        lastState = ""
         try {
             val command = "exec ${shellQuote(binary.absolutePath)} --stdio"
             launchProcess(ProcessBuilder("su", "-c", command), viaSu = true, binary = binary)
@@ -170,6 +180,8 @@ class MainActivity : Activity() {
         Thread({ pump(process, viaSu, binary) }, "viosd-reader").apply { isDaemon = true }.start()
         sendCommand("hello")
         sendCommand("start")
+        // After start succeeds, auto-run probe to show inventory immediately.
+        // The actual probe send happens in onDaemonLine when state becomes "running".
     }
 
     private fun startUnprivilegedFallback(binary: File) {
@@ -266,8 +278,21 @@ class MainActivity : Activity() {
                 knownRooted = rooted
             }
         }
+        if (cmd == "probe" && ok) {
+            lastProbeAt = clock.format(Date())
+        }
         if (state.isNotEmpty()) {
             setState(state, describe())
+            // A6: auto-run one read-only probe after the daemon enters `running`, so the
+            // inventory shows without pressing the Probe button.
+            if (state == "running" && autoProbeRequested && cmd == "start" && ok) {
+                autoProbeRequested = false
+                log("auto: probe after start (read-only)")
+                sendCommand("probe")
+            }
+        } else if (cmd == "probe" && ok) {
+            // Probe replies may omit the state; refresh the status line anyway.
+            setState(lastState, describe())
         }
         log((if (ok) "reply| $cmd: " else "error| $cmd: ") + message)
     }
@@ -277,7 +302,8 @@ class MainActivity : Activity() {
         val context = knownContext ?: "?"
         val pid = knownPid?.let { "pid $it, " } ?: ""
         val root = if (knownRooted) "root" else "unprivileged"
-        return "${pid}uid=$uid context=$context, $root, stub"
+        val probed = lastProbeAt?.let { ", probed $it" } ?: ""
+        return "${pid}uid=$uid context=$context, $root, stub$probed"
     }
 
     private fun field(data: JSONObject, key: String): String {
@@ -290,6 +316,10 @@ class MainActivity : Activity() {
         if (writer == null) {
             log("no daemon; press Start first")
             return
+        }
+        // Auto-probe is triggered by the start reply; manual probe is still available.
+        if (command == "probe") {
+            autoProbeRequested = false // manual probe overrides auto
         }
         val id = nextId.getAndIncrement()
         try {
@@ -306,6 +336,8 @@ class MainActivity : Activity() {
 
     private fun stopDaemon() {
         suppressFallback = true
+        autoProbeRequested = false
+        lastProbeAt = null
         val process = daemon
         if (process == null || !process.isAlive) {
             log("daemon not running")
@@ -345,7 +377,7 @@ class MainActivity : Activity() {
             appendLine("abi       $abi")
             appendLine("page      $pageSize bytes")
             appendLine("iOS data  $ios")
-            append("launcher  ${BuildConfig.VERSION_NAME} (A5)")
+            append("launcher  ${BuildConfig.VERSION_NAME} (A6)")
         }
     }
 
@@ -360,6 +392,7 @@ class MainActivity : Activity() {
     }
 
     private fun setState(state: String, detail: String) {
+        lastState = state
         statusView.text = getString(R.string.status_format, state, detail)
     }
 
