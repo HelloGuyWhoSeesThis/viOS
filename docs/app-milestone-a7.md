@@ -70,18 +70,26 @@ input for the lifetime of the stream.
 Artifact `vios-launcher-a7-debug-apk` (1,088,479 bytes). APK SHA256
 `1c6b07201563c379e8abb4625e8cbc36df7eaa2357efc386cf02ae2a3929073a`.
 
-On-device steps (pending, phone free):
+**On-device (2026-12-23, phone free) — VERIFIED.** Full details in
+[`artifacts/a7-evidence.md`](../artifacts/a7-evidence.md) (screenshot
+`artifacts/a7-shot-live.png`).
 
-1. `adb install -r` → confirm `versionName=0.5.0-a7`, `versionCode=7`.
-2. Kill any lingering old daemon: `adb shell su -c "pkill -f libviosd.so"`.
-3. Start (rooted via KazeSU) → auto-probe as in A6.
-4. Press **Touch on** → expect the `touch: streaming event4` log line and the readout
-   flipping to `on`.
-5. Touch the screen → the readout's `last seq=N down=D s0=x,y` updates live; the log
-   ring does **not** fill with per-frame lines.
-6. Press **Touch off** → `touch: stopping event4 (N frames, M events)`, readout back to
-   `off` with the final counters.
-7. Press **Stop** → `daemon exited (code 0)`, no orphan thread, no `FATAL EXCEPTION`.
+1. `adb install -r` → `versionName=0.5.0-a7`, `versionCode=7`. ✓
+2. Killed lingering old daemons; fresh start via KazeSU. ✓
+3. Start (rooted) → auto-probe, inventory populated (`touch event4 vivo_ts
+   10799x23999 slots=10`). ✓
+4. **Touch on** → `touch: streaming event4` log line, readout `on (event4)`. ✓
+5. Physical taps → live readout `last seq=100 down=1 s0=5356,9751` (then `seq=410
+   s0=8938,5212` on the second run); log ring stayed at 30 lines, no per-frame lines. ✓
+   (Synthetic `input tap` produces no frames — it takes Android's input-stack path, not
+   the raw evdev node the daemon tails, confirming the reader is genuinely on the kernel
+   node.)
+6. **Touch off** → `touch: stopping event4 (70 frames, 478 events)`, readout `off`. ✓
+7. **Stop** → `daemon exited (code 0)`, `ps` shows no orphan `libviosd.so`. ✓
+
+Also: a direct `/data/local/tmp/a7-test.sh` protocol script drove `libviosd.so --stdio`
+straight through `hello/start/touch/touch.on/touch/touch.off/touch/shutdown` → clean
+`exit=0`, no orphan.
 
 ## Files
 
