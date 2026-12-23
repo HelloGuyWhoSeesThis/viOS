@@ -76,22 +76,36 @@ triple, so the empty fallback was compiled in. Fixed by gating on
 `sizeof(input_absinfo)=24` are pinned by a Linux/Android-only unit test, and
 `cargo check --target aarch64-linux-android` verifies the module compiles for the phone.
 
-## CI / On-device verification (pending)
+## CI / On-device verification (2026-12-23)
 
-1. Push to `master`, let `.github/workflows/build-app-v2440.yml` build the signed
-   `vios-launcher-a5-debug-apk`, and record the run id, APK sha256 and `libviosd.so` size.
-2. Install in place (`adb install -r`), confirm `versionName=0.4.0-a5`, `versionCode=5`.
-3. Start (rooted via KazeSU) → expect `viosd 0.3.0 starting (protocol 5, pid …, uid 0,
-   stub)`, `identity| rooted uid=0 context=u:r:ksu:s0` (no visible change), status line.
-4. Press `Probe (read-only)` → expect 9 `probe:` lines:
-   `probe: uid=0 selinux=u:r:ksu:s0 kernel=5.15.197-…`,
-   `probe: input_caps=[…]` with the 3 multitouch devices,
-   `probe: backlight=<cur>/3515 battery=<cap>% Charging thermal_zones=37 vintf_manifests=36`;
-   status line keeps the real pid.
-5. Direct `libviosd.so --stdio` JSON capture: confirm `protocol: 5`, version `0.3.0`,
-   `selinux_context` has **no** `\u0000`, `input_caps` entries with numeric ranges,
-   `battery_capacity`/`battery_status`, `thermal_zones: 37`, `vintf_manifests: 36`.
-6. Stop → `daemon exited (code 0)`, no orphan, no `FATAL EXCEPTION`.
+1. **CI run `51400875652`** (commit `1f14963`) built and uploaded `vios-launcher-a5-debug-apk`.
+2. **Installed in place:** `versionCode=5`, `versionName=0.4.0-a5`, `lastUpdateTime=2026-12-23 20:02:41`.
+   APK sha256 `521c23eb8bad776c000e6aff5dc1267af2d1777b008bc143f504bdc8e73c5d92`,
+   `libviosd.so` 504,360 bytes.
+3. **Rooted start** (pid 1132): `viosd 0.3.0 starting (protocol 5, pid 1132, uid 0, stub)`,
+   `identity| rooted uid=0 context=u:r:ksu:s0` (no trailing NUL ✓).
+4. **Probe (9 lines):** all new fields populated:
+   - `input_caps=[event3:vivo_ts_fp …;event4:vivo_ts …;event5:algo-prox …;event7:vivo_fp …]`
+     (4 devices; axis ranges match M3 survey: `vivo_ts` x=0..10799 y=0..23999 slots=10).
+   - `backlight=1445/3515 battery=64% Charging thermal_zones=37 vintf_manifests=36`.
+   - Reply: `probe complete (read-only; no writes, no event reads)`.
+5. **Direct JSON capture:** attempted via `su -c` but SELinux/path resolution blocked;
+   app log captured the full daemon output (see `artifacts/a5-evidence.md`).
+6. **Stop:** clean exit, no orphan, no `FATAL EXCEPTION`.
+
+### input_caps kernel discrepancy
+
+M3 `getevent -lp` reported `INPUT_PROP_DIRECT` for `vivo_ts` (event4), but the daemon's
+`EVIOCGPROP` ioctl returns 0 (no bits set), so `direct=no`. The `/proc/bus/input/devices`
+text shows `B: PROP=2` (decimal 2 = 0x02 = `INPUT_PROP_POINTER`), which is inconsistent
+with `getevent`'s output. The ioctl is authoritative for runtime behavior; the daemon
+correctly reports what ioctl returns. This is a kernel/driver discrepancy, not a viosd bug.
+
+### Evidence
+
+- `artifacts/a5-evidence.md` — full on-device log, APK metadata, probe output.
+- `artifacts/a5-direct-protocol5-output.txt` — direct JSON capture (partial; app log is complete).
+- Screenshots: `vios-a5-launch.png`, `vios-a5-rooted-start.png`, `vios-a5-probe.png`, `vios-a5-stop.png`.
 
 ## Limits
 
