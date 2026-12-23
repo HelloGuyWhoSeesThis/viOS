@@ -194,10 +194,12 @@ Protocol: one JSON object per line in, one JSON object per line out.
   -> {{\"id\":2,\"cmd\":\"start\"}}     <- log events, then a reply with \"state\":\"running\"
   -> {{\"id\":3,\"cmd\":\"stop\"}}      <- a reply with \"state\":\"idle\"
   -> {{\"id\":4,\"cmd\":\"status\"}}    <- a reply carrying the facts
-  -> {{\"id\":5,\"cmd\":\"shutdown\"}}  <- a reply, then exit 0
+  -> {{\"id\":5,\"cmd\":\"probe\"}}     <- read-only inventory, state unchanged
+  -> {{\"id\":6,\"cmd\":\"shutdown\"}}  <- a reply, then exit 0
 
-Milestone A1 is a stub: start/stop change a state word. No XNU is loaded, no device node
-is opened, no file is written, no root is requested."
+Milestones A1-A4 are a stub: start/stop change a state word; probe only stats, reads small
+text files and lists fixed paths. No XNU is loaded, no device node is opened, no file is
+written, no root is requested."
     );
 }
 
@@ -233,7 +235,15 @@ fn self_test() -> i32 {
     let unknown = daemon.handle(Request { id: Some(4), cmd: "boot-ios".to_string() });
     check("unknown command is refused", !unknown.reply.ok && !unknown.exit);
 
-    let shutdown = daemon.handle(Request { id: Some(5), cmd: "shutdown".to_string() });
+    let probe = daemon.handle(Request { id: Some(5), cmd: "probe".to_string() });
+    check(
+        "probe is read-only and leaves state idle",
+        probe.reply.ok
+            && probe.reply.state == "idle"
+            && probe.reply.data.as_ref().and_then(|d| d["read_only"].as_bool()) == Some(true),
+    );
+
+    let shutdown = daemon.handle(Request { id: Some(6), cmd: "shutdown".to_string() });
     check("shutdown replies before exiting", shutdown.reply.ok && shutdown.exit);
 
     let json = serde_json::to_string(&shutdown.reply).unwrap_or_default();

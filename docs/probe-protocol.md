@@ -1,22 +1,34 @@
-# A3 Probe Protocol — Read-Only Inventory
+# A4 Probe Protocol — Read-Only Inventory (protocol 4)
 
-**Status:** Local host tests only. On-device output is **unverified** until tested on V2440.
+**Status:** A3 protocol 3 probe verified on the V2440 (unprivileged and rooted). A4 extends
+the probe with input devices, binder/ashmem/config presence and backlight max; A4 is tested
+on the host/CI and is **pending on-device verification**.
 
 ---
 
 ## Purpose
 
-The `probe` command gives the launcher a one-shot, read-only inventory of the host environment so it can decide what iOS features are viable **before** committing to a boot. It is Milestone A3's only new daemon command and it runs on top of the A1 stub (no kernel loaded, no XNU, no image set).
+The `probe` command gives the launcher a one-shot, read-only inventory of the host
+environment so it can decide what iOS features are viable **before** committing to a boot.
+It runs on top of the A1 stub (no kernel loaded, no XNU, no image set).
 
 ---
 
 ## Safety Properties
 
-- **No writes** of any kind. No file creation, no modification, no write to `/data`, no `nvram`/`nvdata`/`nvcfg`/`protect1`/`protect2`/`persist`.
-- **No device node opens**. Only `stat(2)` (via `std::fs::metadata`) on a fixed list of paths, plus reading small text files under `/proc/sys` and listing directory entry names under fixed prefixes. No `open(O_RDWR)`, no `ioctl`, no `mmap`, no KMS/DRM modeset.
+- **No writes** of any kind. No file creation, no modification, no write to `/data`, no
+  `nvram`/`nvdata`/`nvcfg`/`protect1`/`protect2`/`persist`.
+- **No device node opens**. Only `stat(2)` (via `std::fs::metadata`) on a fixed list of
+  paths (some under `/dev`), reading small text files under `/proc/sys`,
+  `/proc/bus/input/devices` and `/sys/class/leds/lcd-backlight/max_brightness`, and listing
+  directory entry names under fixed prefixes (including `read_dir("/dev/input")`, which
+  opens a directory, never an event node). No `open` on `/dev/*` nodes, no `ioctl`, no
+  `mmap`, no KMS/DRM modeset.
 - **No process spawns**, no network, no binder/IPC, no `su`, no capability elevation.
-- **All errors are treated as "unavailable"** — `null` / `false` / empty list. The daemon never panics on missing or unreadable paths.
-- **State machine unchanged**. `probe` works in `idle` and `running` and does not transition state.
+- **All errors are treated as "unavailable"** — `null` / `false` / empty list. The daemon
+  never panics on missing or unreadable paths.
+- **State machine unchanged**. `probe` works in `idle` and `running` and does not transition
+  state.
 
 ---
 
@@ -35,8 +47,9 @@ Request (newline-delimited JSON on stdin):
 
 ## Reply Schema
 
-The JSON below is an **illustrative placeholder** for the shape only; its values are not
-captured from any phone and must not be read as V2440 facts.
+The JSON below is an **illustrative placeholder** for the shape only; values are from an
+A3-style example and must not be read as V2440 facts (see the on-device section below for
+captured values).
 
 ```json
 {
@@ -49,28 +62,37 @@ captured from any phone and must not be read as V2440 facts.
     "read_only": true,
     "uid": 0,
     "root": true,
-    "selinux_context": "u:r:magisk:s0",
+    "selinux_context": "u:r:su:s0",
     "kernel_release": "5.15.147-g4e2c1b2",
-    "unprivileged_userfaultfd": "1",
+    "unprivileged_userfaultfd": "0",
     "present": {
       "mali0": true,
-      "dri_card0": false,
-      "dri_renderD128": true,
+      "dri_card0": true,
+      "dri_renderD128": false,
       "dma_heap_system": true,
       "udmabuf": false,
       "libvulkan": true,
-      "vendor_libvulkan": true,
-      "libGLESv2": true
+      "vendor_libvulkan": false,
+      "libGLESv2": true,
+      "binder": true,
+      "hwbinder": true,
+      "vndbinder": true,
+      "ashmem": true,
+      "proc_config_gz": true
     },
-    "dma_heap": ["system", "cma", "system-uncached"],
-    "vulkan_icd": [
-      "/vendor/etc/vulkan/icd.d/Adreno.json",
-      "/vendor/etc/vulkan/icd.d/Mali.json"
+    "dma_heap": ["system", "system-uncached"],
+    "vulkan_icd": [],
+    "vulkan_hal": ["/vendor/lib64/hw/vulkan.mali.so"],
+    "input_nodes": ["event0", "event4"],
+    "input_devices": [
+      {
+        "name": "vivo_ts",
+        "handlers": ["event4", "idleexit", "perfmgr"],
+        "event": "event4"
+      }
     ],
-    "vulkan_hal": [
-      "/vendor/lib64/hw/vulkan.mt6835.so"
-    ],
-    "ios_data_dir": false,
+    "backlight_max": "3515",
+    "ios_data_dir": true,
     "ios_data_image": false
   }
 }
@@ -86,12 +108,23 @@ captured from any phone and must not be read as V2440 facts.
 | `selinux_context` | `string \| null` | From `/proc/self/attr/current`, trimmed; `null` if empty/unreadable. |
 | `kernel_release` | `string \| null` | `/proc/sys/kernel/osrelease`, trimmed; `null` if empty/unreadable. |
 | `unprivileged_userfaultfd` | `string \| null` | `/proc/sys/vm/unprivileged_userfaultfd`, trimmed; `null` if empty/unreadable. |
-| `present` | `object` | Exactly 8 boolean keys (see table below). |
+| `present` | `object` | Exactly 13 boolean keys (see table below). |
 | `dma_heap` | `array[string]` | Sorted entry names from `/dev/dma_heap`. `[]` if the dir or any entry is unreadable. |
 | `vulkan_icd` | `array[string]` | Sorted **full paths** of regular `*.json` files in `/system/etc/vulkan/icd.d`, `/vendor/etc/vulkan/icd.d`, `/product/etc/vulkan/icd.d`. `[]` if none. |
 | `vulkan_hal` | `array[string]` | Sorted **full paths** of regular files in `/system/lib64/hw`, `/vendor/lib64/hw` whose filename matches `vulkan.*.so`. `[]` if none. |
+| `input_nodes` | `array[string]` | Sorted entry names from `/dev/input`. `[]` if unreadable. |
+| `input_devices` | `array[object]` | Records parsed from `/proc/bus/input/devices`, in file order; `[]` if unreadable. |
+| `backlight_max` | `string \| null` | Trimmed `/sys/class/leds/lcd-backlight/max_brightness`; `null` if unreadable/empty. |
 | `ios_data_dir` | `bool` | `stat(/data/iOS_data)` is a directory. |
 | `ios_data_image` | `bool` | `stat(/data/iOS_data/ios.img)` is a file. |
+
+#### `input_devices[]` objects — exact keys
+
+| Key | Type | Notes |
+|-----|------|-------|
+| `name` | `string` | Raw text between the outer double quotes of `N: Name="..."`; non-empty. No unescaping is applied (the kernel prints the name verbatim). Records without a name are skipped. |
+| `handlers` | `array[string]` | `H: Handlers=` tokens split on whitespace, in file order. |
+| `event` | `string \| null` | First handler matching `event<digits>` (e.g. `event4`), else `null`. |
 
 #### `present` Sub-Keys (all `bool`)
 
@@ -105,22 +138,66 @@ captured from any phone and must not be read as V2440 facts.
 | `libvulkan` | `/system/lib64/libvulkan.so` (regular file) |
 | `vendor_libvulkan` | `/vendor/lib64/libvulkan.so` (regular file) |
 | `libGLESv2` | `/system/lib64/libGLESv2.so` (regular file) |
+| `binder` | `/dev/binder` |
+| `hwbinder` | `/dev/hwbinder` |
+| `vndbinder` | `/dev/vndbinder` |
+| `ashmem` | `/dev/ashmem` |
+| `proc_config_gz` | `/proc/config.gz` (regular file) |
 
 ---
 
 ## Event Lines (Emitted Before the Reply)
 
-The daemon emits five `Event::info` lines (`event: "log", level: "info"`) in this exact order. The launcher displays them in its log view.
+The daemon emits seven `Event::info` lines (`event: "log", level: "info"`) in this exact
+order. The launcher displays them in its log view.
 
 ```
 probe: read-only inventory (no device nodes opened, nothing written)
-probe: uid=0 selinux=u:r:magisk:s0 kernel=5.15.147-g4e2c1b2
-probe: mali0=yes card0=no renderD128=yes dma_heap_system=yes udmabuf=no
-probe: dma_heap=[system,cma,system-uncached] vulkan_icd=[/vendor/etc/vulkan/icd.d/Adreno.json,/vendor/etc/vulkan/icd.d/Mali.json] vulkan_hal=[/vendor/lib64/hw/vulkan.mt6835.so]
-probe: libvulkan=yes vendor_libvulkan=yes libGLESv2=yes ios_data_dir=no ios_data_image=no
+probe: uid=0 selinux=u:r:su:s0 kernel=5.15.147-g4e2c1b2
+probe: mali0=yes card0=yes renderD128=no dma_heap_system=yes udmabuf=no
+probe: dma_heap=[system,system-uncached] vulkan_icd=[] vulkan_hal=[/vendor/lib64/hw/vulkan.mali.so]
+probe: libvulkan=yes vendor_libvulkan=no libGLESv2=yes ios_data_dir=yes ios_data_image=no
+probe: input_nodes=[event0,event4] input_devices=[vivo_ts=event4]
+probe: binder=yes hwbinder=yes vndbinder=yes ashmem=yes proc_config_gz=yes backlight_max=3515
 ```
 
-- Missing/unreadable values render as `?` (uid/selinux/kernel) or `no`/`[]` (booleans/arrays).
+- Missing/unreadable values render as `?` (uid/selinux/kernel/backlight_max/device event)
+  or `no`/`[]` (booleans/arrays).
+- `input_devices` pairs are `name=event` joined by `;`. Names are emitted as read; the
+  actual `input_devices` JSON array is authoritative if a device name ever contains `;` or
+  `=`.
+
+---
+
+## On-device A3 probe output (protocol 3, captured 2026-12-23)
+
+These lines were captured on the V2440 from the A3 APK (`0.2.0-a3`, protocol 3) before the
+A4 additions. Unprivileged fallback daemon (`uid=10715`,
+`u:r:untrusted_app:s0:c203,c258,c512,c768`):
+
+```
+probe: read-only inventory (no device nodes opened, nothing written)
+probe: uid=10715 selinux=u:r:untrusted_app:s0:c203,c258,c512,c768 kernel=?
+probe: mali0=yes card0=yes renderD128=no dma_heap_system=yes udmabuf=no
+probe: dma_heap=[mtk_2d_fr_region,mtk_2d_fr_region-aligned,mtk_mm,mtk_mm-uncached,mtk_prot_page-uncached,mtk_prot_region,mtk_prot_region-aligned,mtk_svp_page-uncached,mtk_svp_region,mtk_svp_region-aligned,mtk_tui_region,mtk_tui_region-aligned,mtk_wfd_page-uncached,mtk_wfd_region,mtk_wfd_region-aligned,system,system-uncached] vulkan_icd=[] vulkan_hal=[/vendor/lib64/hw/vulkan.mali.so]
+probe: libvulkan=yes vendor_libvulkan=no libGLESv2=yes ios_data_dir=yes ios_data_image=no
+reply| probe: probe complete (read-only; nothing opened, nothing written)
+```
+
+Rooted daemon through KazeSU (`pid 16733`, `uid=0`, `context=u:r:ksu:s0`):
+
+```
+probe: read-only inventory (no device nodes opened, nothing written)
+probe: uid=0 selinux=u:r:ksu:s0 kernel=5.15.197-android13-8-00025-g1d041f251b70-ab15471564
+probe: mali0=yes card0=yes renderD128=no dma_heap_system=yes udmabuf=no
+probe: dma_heap=[…same 17 entries…] vulkan_icd=[] vulkan_hal=[/vendor/lib64/hw/vulkan.mali.so]
+probe: libvulkan=yes vendor_libvulkan=no libGLESv2=yes ios_data_dir=yes ios_data_image=no
+reply| probe: probe complete (read-only; nothing opened, nothing written)
+```
+
+The A3 rooted screenshot also exposed the launcher bug fixed in A4: after `probe`, the
+status line became `pid 0, uid=0 context=u:r:ksu:s0, root, stub` because the probe reply
+has no `pid`. A4 keeps the `pid` from the last `hello`/`status` reply.
 
 ---
 
@@ -129,7 +206,7 @@ probe: libvulkan=yes vendor_libvulkan=yes libGLESv2=yes ios_data_dir=no ios_data
 | Category | Specifics |
 |----------|-----------|
 | Writes | No file creation, no `/data` writes, no partition/NVRAM writes, no `nvram`/`nvdata`/`nvcfg`/`protect1`/`protect2`/`persist`. |
-| Device nodes | No `open()` on `/dev/*`, no `ioctl`, no KMS/DRM modeset, no GBM/EGL surface creation, no GPU context. |
+| Device nodes | No `open()` on `/dev/*`, no `ioctl`, no KMS/DRM modeset, no GBM/EGL surface creation, no GPU context, no evdev event reads. |
 | Processes | No `spawn`, no `fork`, no `exec`, no `su`, no `adb`. |
 | Network | No sockets, no `nl80211`, no binder. |
 | Tracker / phone state | No tracker API calls, no git, no repo changes, no flashing, no unlock. |
@@ -139,33 +216,46 @@ probe: libvulkan=yes vendor_libvulkan=yes libGLESv2=yes ios_data_dir=no ios_data
 
 ## Protocol Version
 
-This command was added in **protocol 3** (`PROTOCOL = 3` in `daemon/src/lib.rs`). The `hello` and `status` replies include `"protocol": 3`.
+A3 added `probe` in protocol 3. A4 bumped to **protocol 4** (`PROTOCOL = 4` in
+`daemon/src/lib.rs`) and extended the `probe` schema/events; `hello`/`status` replies
+include `"protocol": 4`.
 
 ---
 
 ## Testing
 
 All protocol logic lives in `daemon/src/lib.rs`. Tests run on the host; `probe` itself only
-does fixed-path `stat`/`read_to_string`/`read_dir`, with no writes or spawns:
+does fixed-path `stat`/`read_to_string`/`read_dir`/`/proc/bus/input/devices` parsing, with
+no writes or spawns:
 
-```bash
-cd E:\ViOS\daemon
-/c/Users/hamza/.cargo/bin/cargo.exe +stable-x86_64-pc-windows-gnu test
+```powershell
+Set-Location E:\ViOS\daemon
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" +stable-x86_64-pc-windows-gnu test
 ```
 
-Tests included:
+Tests included (A4):
 
 - `probe_reports_read_only_inventory` — verifies exact top-level and `present` key sets,
-  types, `read_only: true`, sorted string arrays, all five exact event lines/order, and
-  the exact reply message.
+  types, `read_only: true`, sorted string arrays, `input_devices` object schema,
+  `backlight_max` type, all seven exact event lines/order, and the exact reply message.
 - `probe_does_not_change_state` — starts daemon (`state=running`), runs `probe`, asserts state remains `running`.
-- `probe_command_is_case_and_space_insensitive` — sends `"  PrObE  "`, expects normalized `probe` and 5 events.
+- `probe_command_is_case_and_space_insensitive` — sends `"  PrObE  "`, expects normalized `probe` and 7 events.
+- `parse_input_devices_reads_names_handlers_and_event` — parses a sample
+  `/proc/bus/input/devices` text (including a device with no event handler).
+- `parse_input_devices_skips_records_without_name` — drops nameless records, handles
+  unquoted/quoted names.
+- `parse_input_devices_takes_name_verbatim_between_quotes` — name is raw between outer
+  quotes, no unescaping.
 
-**Result:** 13 tests pass (10 lib + 3 main) on Windows host. **On-device behavior is unverified** until the daemon is pushed to V2440 and exercised through the launcher.
+**Result (host, 2026-12-23):** 16 tests pass (13 lib + 3 main), 0 failed;
+`viosd --self-test` PASS. **On-device A4 probe is pending** until the A4 APK is installed.
 
 ---
 
 ## Future Notes
 
-- This probe is intentionally minimal. A later milestone may extend it (e.g., GPU vendor string via `EGL`, codec list via `MediaCodecList`) but only with the same safety guarantees.
-- If any path in the fixed list becomes a write or an open, it is a protocol violation and must be reverted.
+- This probe is intentionally read-only. A later milestone may extend it (e.g., GPU vendor
+  string via `EGL`, codec list via `MediaCodecList`, read-only evdev capabilities via
+  `EVIOCGBIT`) but only with the same safety guarantees.
+- If any path in the fixed list becomes a write or a `/dev` open, it is a protocol
+  violation and must be reverted.

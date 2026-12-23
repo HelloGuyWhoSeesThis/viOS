@@ -3,9 +3,12 @@
 //!
 //! Milestone A1 was a stub on purpose: it existed to prove the app <-> daemon channel and
 //! the lifecycle contract before anything privileged was involved. Milestone A3 adds a
-//! read-only `probe` command on top of that stub. Neither of them loads a kernel, opens a
-//! device node, writes a file, spawns a process or asks for root; `probe` only `stat`s and
-//! lists fixed paths. See `docs/probe-protocol.md`.
+//! read-only `probe` command on top of that stub; milestone A4 extends that probe with
+//! `/proc/bus/input/devices` parsing, binder/ashmem/config presence and the backlight max
+//! value. None of it loads a kernel, opens a device node, writes a file, spawns a process
+//! or asks for root; `probe` only `stat`s fixed paths (some under `/dev`), reads small
+//! text files and lists fixed directories (including `/dev/input`). See
+//! `docs/probe-protocol.md`.
 //!
 //! The channel is newline-delimited JSON over the daemon's own stdin/stdout. That keeps
 //! the daemon a child of the app (a closed stdin is a parent that went away, so the
@@ -15,7 +18,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Protocol revision. Bumped whenever a request or reply changes meaning.
-pub const PROTOCOL: u32 = 3;
+pub const PROTOCOL: u32 = 4;
 /// Daemon name used in `hello`.
 pub const NAME: &str = "viosd";
 /// Crate version, reported by `hello` and `--version`.
@@ -289,8 +292,9 @@ pub fn current_selinux_context() -> Option<String> {
     (!context.is_empty()).then(|| context.to_string())
 }
 
-/// Safe read of a small text file from proc/sys. Returns trimmed content or `None`.
-fn read_proc_sys(path: &str) -> Option<String> {
+/// Safe read of a small text file from proc/sys or a fixed sysfs attribute. Returns trimmed
+/// content or `None`.
+fn read_trimmed_text(path: &str) -> Option<String> {
     std::fs::read_to_string(path).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
@@ -307,6 +311,70 @@ fn dir_entries(path: &str) -> Option<Vec<String>> {
     Some(names)
 }
 
+/// One record parsed from `/proc/bus/input/devices` (text only; no device node is opened).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct InputDevice {
+    name: String,
+    handlers: Vec<String>,
+    event: Option<String>,
+}
+
+fn is_event_handler(token: &str) -> bool {
+    token
+        .strip_prefix("event")
+        .map(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()))
+        .unwrap_or(false)
+}
+
+fn flush_input_device(
+    name: &mut Option<String>,
+    handlers: &mut Vec<String>,
+    devices: &mut Vec<InputDevice>,
+) {
+    if let Some(name) = name.take() {
+        let event = handlers.iter().find(|h| is_event_handler(h)).cloned();
+        devices.push(InputDevice { name, handlers: std::mem::take(handlers), event });
+    } else {
+        handlers.clear();
+    }
+}
+
+/// Parse the kernel's `/proc/bus/input/devices` text. Tolerant of malformed lines; a record
+/// without an `N: Name="..."` line is dropped. Order follows the file. The name is the raw
+/// text between the outer double quotes: the kernel prints device names verbatim, so no
+/// backslash/quote unescaping is applied.
+fn parse_input_devices(text: &str) -> Vec<InputDevice> {
+    let mut devices = Vec::new();
+    let mut name: Option<String> = None;
+    let mut handlers: Vec<String> = Vec::new();
+
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            flush_input_device(&mut name, &mut handlers, &mut devices);
+        } else if let Some(rest) = line.strip_prefix("N: Name=") {
+            flush_input_device(&mut name, &mut handlers, &mut devices);
+            let raw = rest.trim();
+            let n = raw.strip_prefix('"').unwrap_or(raw);
+            let n = n.strip_suffix('"').unwrap_or(n);
+            if !n.is_empty() {
+                name = Some(n.to_string());
+            }
+        } else if let Some(rest) = line.strip_prefix("H: Handlers=") {
+            handlers = rest.split_whitespace().map(str::to_string).collect();
+        }
+    }
+    flush_input_device(&mut name, &mut handlers, &mut devices);
+    devices
+}
+
+/// Input device records from `/proc/bus/input/devices`; `[]` if the file is unreadable.
+fn read_input_devices() -> Vec<InputDevice> {
+    std::fs::read_to_string("/proc/bus/input/devices")
+        .map(|text| parse_input_devices(&text))
+        .unwrap_or_default()
+}
+
 /// Probe report with events and JSON payload. Collects only; never writes.
 struct ProbeReport {
     uid: Option<u32>,
@@ -318,6 +386,9 @@ struct ProbeReport {
     dma_heap: Vec<String>,
     vulkan_icd: Vec<String>,
     vulkan_hal: Vec<String>,
+    input_nodes: Vec<String>,
+    input_devices: Vec<InputDevice>,
+    backlight_max: Option<String>,
     ios_data_dir: bool,
     ios_data_image: bool,
 }
@@ -331,6 +402,11 @@ struct PresentFlags {
     libvulkan: bool,
     vendor_libvulkan: bool,
     lib_glesv2: bool,
+    binder: bool,
+    hwbinder: bool,
+    vndbinder: bool,
+    ashmem: bool,
+    proc_config_gz: bool,
 }
 
 impl ProbeReport {
@@ -338,8 +414,10 @@ impl ProbeReport {
         let uid = current_uid();
         let root = uid == Some(0);
         let selinux_context = current_selinux_context();
-        let kernel_release = read_proc_sys("/proc/sys/kernel/osrelease");
-        let unprivileged_userfaultfd = read_proc_sys("/proc/sys/vm/unprivileged_userfaultfd");
+        let kernel_release = read_trimmed_text("/proc/sys/kernel/osrelease");
+        let unprivileged_userfaultfd = read_trimmed_text("/proc/sys/vm/unprivileged_userfaultfd");
+        let backlight_max =
+            read_trimmed_text("/sys/class/leds/lcd-backlight/max_brightness");
 
         let present = PresentFlags {
             mali0: std::fs::metadata("/dev/mali0").is_ok(),
@@ -350,9 +428,16 @@ impl ProbeReport {
             libvulkan: std::fs::metadata("/system/lib64/libvulkan.so").map(|m| m.is_file()).unwrap_or(false),
             vendor_libvulkan: std::fs::metadata("/vendor/lib64/libvulkan.so").map(|m| m.is_file()).unwrap_or(false),
             lib_glesv2: std::fs::metadata("/system/lib64/libGLESv2.so").map(|m| m.is_file()).unwrap_or(false),
+            binder: std::fs::metadata("/dev/binder").is_ok(),
+            hwbinder: std::fs::metadata("/dev/hwbinder").is_ok(),
+            vndbinder: std::fs::metadata("/dev/vndbinder").is_ok(),
+            ashmem: std::fs::metadata("/dev/ashmem").is_ok(),
+            proc_config_gz: std::fs::metadata("/proc/config.gz").map(|m| m.is_file()).unwrap_or(false),
         };
 
         let dma_heap = dir_entries("/dev/dma_heap").unwrap_or_default();
+        let input_nodes = dir_entries("/dev/input").unwrap_or_default();
+        let input_devices = read_input_devices();
 
         let mut vulkan_icd = Vec::new();
         for base in ["/system/etc/vulkan/icd.d", "/vendor/etc/vulkan/icd.d", "/product/etc/vulkan/icd.d"] {
@@ -396,6 +481,9 @@ impl ProbeReport {
             dma_heap,
             vulkan_icd,
             vulkan_hal,
+            input_nodes,
+            input_devices,
+            backlight_max,
             ios_data_dir,
             ios_data_image,
         }
@@ -406,6 +494,12 @@ impl ProbeReport {
         let se = self.selinux_context.as_deref().unwrap_or("?");
         let kr = self.kernel_release.as_deref().unwrap_or("?");
         let yes = |b: bool| if b { "yes" } else { "no" };
+        let input_devices = self
+            .input_devices
+            .iter()
+            .map(|d| format!("{}={}", d.name, d.event.as_deref().unwrap_or("?")))
+            .collect::<Vec<_>>()
+            .join(";");
 
         vec![
             Event::info("probe: read-only inventory (no device nodes opened, nothing written)"),
@@ -426,10 +520,33 @@ impl ProbeReport {
                 yes(self.present.libvulkan), yes(self.present.vendor_libvulkan), yes(self.present.lib_glesv2),
                 yes(self.ios_data_dir), yes(self.ios_data_image)
             )),
+            Event::info(format!(
+                "probe: input_nodes=[{}] input_devices=[{}]",
+                self.input_nodes.join(","),
+                input_devices
+            )),
+            Event::info(format!(
+                "probe: binder={} hwbinder={} vndbinder={} ashmem={} proc_config_gz={} backlight_max={}",
+                yes(self.present.binder), yes(self.present.hwbinder), yes(self.present.vndbinder),
+                yes(self.present.ashmem), yes(self.present.proc_config_gz),
+                self.backlight_max.as_deref().unwrap_or("?")
+            )),
         ]
     }
 
     fn json(&self) -> serde_json::Value {
+        let input_devices: Vec<serde_json::Value> = self
+            .input_devices
+            .iter()
+            .map(|d| {
+                serde_json::json!({
+                    "name": d.name,
+                    "handlers": d.handlers,
+                    "event": d.event,
+                })
+            })
+            .collect();
+
         serde_json::json!({
             "read_only": true,
             "uid": self.uid,
@@ -446,10 +563,18 @@ impl ProbeReport {
                 "libvulkan": self.present.libvulkan,
                 "vendor_libvulkan": self.present.vendor_libvulkan,
                 "libGLESv2": self.present.lib_glesv2,
+                "binder": self.present.binder,
+                "hwbinder": self.present.hwbinder,
+                "vndbinder": self.present.vndbinder,
+                "ashmem": self.present.ashmem,
+                "proc_config_gz": self.present.proc_config_gz,
             },
             "dma_heap": self.dma_heap,
             "vulkan_icd": self.vulkan_icd,
             "vulkan_hal": self.vulkan_hal,
+            "input_nodes": self.input_nodes,
+            "input_devices": input_devices,
+            "backlight_max": self.backlight_max,
             "ios_data_dir": self.ios_data_dir,
             "ios_data_image": self.ios_data_image,
         })
@@ -562,6 +687,9 @@ mod tests {
             "dma_heap",
             "vulkan_icd",
             "vulkan_hal",
+            "input_nodes",
+            "input_devices",
+            "backlight_max",
             "ios_data_dir",
             "ios_data_image",
         ];
@@ -589,6 +717,11 @@ mod tests {
             "libvulkan",
             "vendor_libvulkan",
             "libGLESv2",
+            "binder",
+            "hwbinder",
+            "vndbinder",
+            "ashmem",
+            "proc_config_gz",
         ];
         expected_present.sort_unstable();
         assert_eq!(present_keys, expected_present);
@@ -596,18 +729,35 @@ mod tests {
             assert!(present[*key].is_boolean(), "present.{key} must be bool");
         }
 
-        for key in ["dma_heap", "vulkan_icd", "vulkan_hal"] {
+        for key in ["dma_heap", "vulkan_icd", "vulkan_hal", "input_nodes"] {
             let arr = data[key].as_array().unwrap_or_else(|| panic!("{key} must be an array"));
             let mut sorted: Vec<&serde_json::Value> = arr.iter().collect();
             sorted.sort_by(|a, b| a.as_str().cmp(&b.as_str()));
             assert_eq!(arr.iter().collect::<Vec<_>>(), sorted, "{key} must be sorted strings");
             assert!(arr.iter().all(|v| v.is_string()), "{key} entries must be strings");
         }
+        let input_devices =
+            data["input_devices"].as_array().expect("input_devices must be an array");
+        for device in input_devices {
+            let obj = device.as_object().expect("input device must be an object");
+            let mut keys: Vec<&str> = obj.keys().map(String::as_str).collect();
+            keys.sort_unstable();
+            assert_eq!(keys, vec!["event", "handlers", "name"]);
+            assert!(device["name"].is_string());
+            assert!(device["handlers"].is_array());
+            assert!(device["handlers"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|h| h.is_string()));
+            assert!(device["event"].is_string() || device["event"].is_null());
+        }
+        assert!(data["backlight_max"].is_string() || data["backlight_max"].is_null());
         assert!(data["ios_data_dir"].is_boolean());
         assert!(data["ios_data_image"].is_boolean());
 
-        // Exactly five info events, in the required order and format.
-        assert_eq!(out.events.len(), 5);
+        // Exactly seven info events, in the required order and format.
+        assert_eq!(out.events.len(), 7);
         assert!(out.events.iter().all(|e| e.event == "log" && e.level == "info"));
         let line = |i: usize| out.events[i].line.as_str();
         let yes = |b: bool| if b { "yes" } else { "no" };
@@ -653,6 +803,104 @@ mod tests {
                 yes(data["ios_data_image"].as_bool().unwrap_or(false)),
             )
         );
+        let device_pairs = input_devices
+            .iter()
+            .map(|d| {
+                format!(
+                    "{}={}",
+                    d["name"].as_str().unwrap_or(""),
+                    d["event"].as_str().unwrap_or("?")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(";");
+        assert_eq!(
+            line(5),
+            format!("probe: input_nodes=[{}] input_devices=[{}]", join("input_nodes"), device_pairs)
+        );
+        assert_eq!(
+            line(6),
+            format!(
+                "probe: binder={} hwbinder={} vndbinder={} ashmem={} proc_config_gz={} backlight_max={}",
+                yes(present["binder"].as_bool().unwrap_or(false)),
+                yes(present["hwbinder"].as_bool().unwrap_or(false)),
+                yes(present["vndbinder"].as_bool().unwrap_or(false)),
+                yes(present["ashmem"].as_bool().unwrap_or(false)),
+                yes(present["proc_config_gz"].as_bool().unwrap_or(false)),
+                data["backlight_max"].as_str().unwrap_or("?"),
+            )
+        );
+    }
+
+    #[test]
+    fn parse_input_devices_reads_names_handlers_and_event() {
+        let text = r#"I: Bus=0019 Vendor=0000 Product=0000 Version=0000
+N: Name="mtk-kpd"
+P: Phys=
+H: Handlers=event0 perfmgr vts_log_handle
+B: PROP=0
+
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="vivo_ts"
+H: Handlers=idleexit event4 perfmgr
+B: EV=b
+
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="no-event-dev"
+H: Handlers=input0 perfmgr
+"#;
+        let devices = parse_input_devices(text);
+        assert_eq!(
+            devices,
+            vec![
+                InputDevice {
+                    name: "mtk-kpd".to_string(),
+                    handlers: vec![
+                        "event0".to_string(),
+                        "perfmgr".to_string(),
+                        "vts_log_handle".to_string(),
+                    ],
+                    event: Some("event0".to_string()),
+                },
+                InputDevice {
+                    name: "vivo_ts".to_string(),
+                    handlers: vec![
+                        "idleexit".to_string(),
+                        "event4".to_string(),
+                        "perfmgr".to_string(),
+                    ],
+                    event: Some("event4".to_string()),
+                },
+                InputDevice {
+                    name: "no-event-dev".to_string(),
+                    handlers: vec!["input0".to_string(), "perfmgr".to_string()],
+                    event: None,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn parse_input_devices_takes_name_verbatim_between_quotes() {
+        let text = "N: Name=\"raw\\\"name\"\nH: Handlers=event2\n\nN: Name=\"plain name\"\nH: Handlers=event3\n";
+        let devices = parse_input_devices(text);
+        assert_eq!(devices.len(), 2);
+        assert_eq!(devices[0].name, "raw\\\"name");
+        assert_eq!(devices[1].name, "plain name");
+    }
+
+    #[test]
+    fn parse_input_devices_skips_records_without_name() {
+        let text = "H: Handlers=event9\n\nN: Name=quoted-name\nH: Handlers=event10\n\nN: Name=\nH: Handlers=event11\n";
+        let devices = parse_input_devices(text);
+        assert_eq!(
+            devices,
+            vec![InputDevice {
+                name: "quoted-name".to_string(),
+                handlers: vec!["event10".to_string()],
+                event: Some("event10".to_string()),
+            }]
+        );
     }
 
     #[test]
@@ -673,6 +921,6 @@ mod tests {
         let out = d.handle(Request { id: Some(3), cmd: "  PrObE  ".to_string() });
         assert!(out.reply.ok);
         assert_eq!(out.reply.cmd, "probe");
-        assert_eq!(out.events.len(), 5);
+        assert_eq!(out.events.len(), 7);
     }
 }

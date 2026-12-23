@@ -305,3 +305,44 @@ Read-only refresh; no new phone writes, no builds, no tracker writes. Local copi
 - The tracker's `gpu_driver: Panfrost` label is wrong for V2440; do not record a `gpu-set` accel
   record until an actual GPU path is measured on the phone. Proposed tracker edits stay pending
   user approval.
+
+## M0 / early M3 read-only inventory (2026-12-23)
+
+Root read-only survey captured in [`docs/hw-inventory-v2440.md`](hw-inventory-v2440.md)
+(unprivileged survey would miss `/proc/config.gz`, `/proc/bus/input/devices`, DRM sysfs and
+the backlight max). Key facts for the plan:
+
+- Kernel 5.15.197, page 4096, `CONFIG_ARM64_VA_BITS=39`; `USERFAULTFD=y` but
+  `unprivileged_userfaultfd=0`; `MEMFD_CREATE=y`; binder/binderfs, ashmem, `DMABUF_HEAPS=y`,
+  `INPUT_EVDEV=y`; no `CONFIG_UDMABUF`, `CONFIG_ION`, `CONFIG_DRM_PANFROST`,
+  `CONFIG_DRM_MALI`, `CONFIG_DRM_MEDIATEK` line in `/proc/config.gz`.
+- `/dev/dri/card0` exists (no `renderD128`), `/dev/mali0` exists, no `/dev/udmabuf`,
+  17 `/dev/dma_heap` entries including `system` and `system-uncached`; `/dev/binder`,
+  `/dev/hwbinder`, `/dev/vndbinder` and `/dev/ashmem` exist.
+- DRM `card0-DSI-1`: `connected`, `enabled`, `dpms On`; `modes` lists 4× `1080x2392`
+  (no refresh-rate suffix exposed). Panel timings still open.
+- Input: 8 evdev devices `event0..event7`; `event4` = `vivo_ts` (candidate primary
+  touchscreen), `event3` = `vivo_ts_fp`, key/headset/prox/fingerprint devices on the rest.
+- Backlight: no `/sys/class/backlight`; `/sys/class/leds/lcd-backlight` with
+  `max_brightness=3515` (brightness 1445 at capture). Battery sysfs present; 37 thermal
+  zones; AIDL `android.hardware.sensors` v1 multi-HAL.
+- VINTF: HIDL-heavy (audio 7.1, thermal 1.0/2.0, graphics allocator/mapper 4.0, wifi 1.6,
+  camera 2.6, …) plus AIDL composer3 v1, light v2, vibrator v2, power v3, health v1,
+  sensors v1, wifi supplicant/hostapd, fingerprint v2, usb v1.
+
+Status: **M0 inventory captured**; **M3 bridge tools not yet run**; **no KMS write, no evdev
+open, no GPU context, no kernel load** attempted. Next safe work: run the existing bridge
+tools as root (read-only/benign calls only) for the M3 table, then read-only evdev
+capabilities for `event4`. Any DRM/KMS modeset/page-flip or kernel module load still needs
+explicit owner approval first.
+
+### A3/A4 launcher status
+
+- A3 (`0.2.0-a3`, protocol 3, CI run `51151713938`) is installed and verified on the V2440
+  in both unprivileged fallback and rooted KazeSU modes (`docs/app-milestone-a3.md`).
+- A4 (`0.3.0-a4`, versionCode 4, daemon `0.2.0` protocol 4) is implemented with 16 host
+  tests + Gradle build passing; it fixes the probe-reply pid display bug, adds a Status
+  button, and extends the read-only probe with input devices/binder/ashmem/backlight max
+  (`docs/app-milestone-a4.md`, `docs/probe-protocol.md`). CI/APK install pending.
+- KazeSU allowlist now has a persistent `com.vios.launcher` entry granted through the
+  manager UI; root itself is still temporary per boot.

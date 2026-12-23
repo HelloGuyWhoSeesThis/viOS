@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * ViOS launcher, milestone A3.
+ * ViOS launcher, milestone A4.
  *
  * The app spawns `libviosd.so` (the Rust daemon, packaged in jniLibs), speaks newline
  * delimited JSON with it over the child's stdin/stdout and shows what comes back.
@@ -33,7 +33,10 @@ import java.util.concurrent.atomic.AtomicInteger
  * A2 requests the daemon through KazeSU and reports its actual UID and SELinux context.
  * If KazeSU/su is unavailable or exits without a handshake, the launcher falls back to
  * spawning the daemon unprivileged (the A1 behavior) and says so. A3 adds the read-only
- * probe command button and log copy; the stub still loads nothing and writes no file.
+ * probe command button and log copy; A4 adds a Status button and keeps the last daemon
+ * identity (pid/uid/context) when a reply such as `probe` does not repeat the pid, while
+ * extending the read-only probe with input/binder/backlight inventory. The stub still
+ * loads nothing and writes no file.
  */
 class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
@@ -48,6 +51,7 @@ class MainActivity : Activity() {
     private lateinit var startButton: Button
     private lateinit var stopButton: Button
     private lateinit var pingButton: Button
+    private lateinit var statusButton: Button
     private lateinit var probeButton: Button
     private lateinit var copyButton: Button
     private lateinit var clearButton: Button
@@ -56,6 +60,12 @@ class MainActivity : Activity() {
     @Volatile private var daemonIn: BufferedWriter? = null
     @Volatile private var handshakeSeen = false
     @Volatile private var suppressFallback = false
+
+    // Last identity reported by a reply that carried the full facts (hello/status).
+    private var knownPid: Int? = null
+    private var knownUid: String? = null
+    private var knownRooted = false
+    private var knownContext: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,18 +78,20 @@ class MainActivity : Activity() {
         startButton = findViewById(R.id.start)
         stopButton = findViewById(R.id.stop)
         pingButton = findViewById(R.id.ping)
+        statusButton = findViewById(R.id.status_button)
         probeButton = findViewById(R.id.probe)
         copyButton = findViewById(R.id.copy)
         clearButton = findViewById(R.id.clear)
 
         factsView.text = deviceFacts()
         setState("not running", "press Start")
-        log("ViOS launcher, milestone A3")
+        log("ViOS launcher, milestone A4")
         log("stub: no XNU, no image set, no device access, nothing flashed")
 
         startButton.setOnClickListener { startDaemon() }
         stopButton.setOnClickListener { stopDaemon() }
         pingButton.setOnClickListener { sendCommand("hello") }
+        statusButton.setOnClickListener { sendCommand("status") }
         probeButton.setOnClickListener { sendCommand("probe") }
         copyButton.setOnClickListener { copyLog() }
         clearButton.setOnClickListener {
@@ -128,6 +140,10 @@ class MainActivity : Activity() {
 
         handshakeSeen = false
         suppressFallback = false
+        knownPid = null
+        knownUid = null
+        knownRooted = false
+        knownContext = null
         try {
             val command = "exec ${shellQuote(binary.absolutePath)} --stdio"
             launchProcess(ProcessBuilder("su", "-c", command), viaSu = true, binary = binary)
@@ -224,28 +240,42 @@ class MainActivity : Activity() {
         val cmd = json.optString("cmd")
         val state = json.optString("state")
         val message = json.optString("message")
-        if (state.isNotEmpty()) {
-            setState(state, describe(json))
-        }
         val data = json.optJSONObject("data")
-        if (data != null && (cmd == "hello" || cmd == "status")) {
+        if (data != null) {
             val uid = field(data, "uid")
             val context = field(data, "selinux_context")
             val rooted = data.optBoolean("root", false) && uid == "0"
-            val launch = if (rooted) "rooted" else "unprivileged (root not obtained)"
-            log("identity| $launch uid=$uid context=$context")
-            setState(if (rooted) "rooted" else "unprivileged", "uid=$uid context=$context")
+            if (data.has("pid")) {
+                // hello/status carry the full daemon facts, including the pid.
+                val pid = data.optInt("pid", 0)
+                knownPid = if (pid > 0) pid else null
+                knownUid = uid
+                knownContext = context
+                knownRooted = rooted
+                if (cmd == "hello" || cmd == "status") {
+                    val launch = if (rooted) "rooted" else "unprivileged (root not obtained)"
+                    log("identity| $launch uid=$uid context=$context")
+                }
+            } else if (knownUid == null) {
+                // `probe` reports uid/context too but has no pid; remember the identity
+                // without letting a probe reply replace the pid from hello/status.
+                knownUid = uid
+                knownContext = context
+                knownRooted = rooted
+            }
+        }
+        if (state.isNotEmpty()) {
+            setState(state, describe())
         }
         log((if (ok) "reply| $cmd: " else "error| $cmd: ") + message)
     }
 
-    private fun describe(json: JSONObject): String {
-        val data = json.optJSONObject("data") ?: return "stub"
-        val uid = field(data, "uid")
-        val pid = data.optInt("pid", 0)
-        val root = if (data.optBoolean("root", false) && uid == "0") "root" else "unprivileged"
-        val context = field(data, "selinux_context")
-        return "pid $pid, uid=$uid context=$context, $root, stub"
+    private fun describe(): String {
+        val uid = knownUid ?: return "stub"
+        val context = knownContext ?: "?"
+        val pid = knownPid?.let { "pid $it, " } ?: ""
+        val root = if (knownRooted) "root" else "unprivileged"
+        return "${pid}uid=$uid context=$context, $root, stub"
     }
 
     private fun field(data: JSONObject, key: String): String {
@@ -313,7 +343,7 @@ class MainActivity : Activity() {
             appendLine("abi       $abi")
             appendLine("page      $pageSize bytes")
             appendLine("iOS data  $ios")
-            append("launcher  ${BuildConfig.VERSION_NAME} (A3)")
+            append("launcher  ${BuildConfig.VERSION_NAME} (A4)")
         }
     }
 

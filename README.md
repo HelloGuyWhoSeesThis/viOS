@@ -18,7 +18,9 @@ of being flashed as a boot image or run in a software CPU emulator.
 | Android host GLES render + readback on the phone | **works** (test binary only) | [`docs/gles-test-v2440.md`](docs/gles-test-v2440.md) — `OpenGL ES 3.2 v1.r38p1`, `ARM`, `Mali-G57 MC2`, center pixel `[131,58,66,255]` vs background `[26,26,26,255]` |
 | Read-only DRM probe (`diag-readonly`) | **built in CI; blocked on the phone** | [`docs/diag-readonly-v2440.md`](docs/diag-readonly-v2440.md) — `open /dev/dri/card0 O_RDONLY` → `errno=13 EACCES`, no root shell at the time |
 | Android launcher + daemon stub (A1) | **works on the phone (stub only, unprivileged)** | [`docs/app-milestone-a1.md`](docs/app-milestone-a1.md) — Kotlin `com.vios.launcher` 0.1.0-a1 (arm64-v8a) installed on V2440; Start spawns `libviosd.so` → `daemon: running / stub` (pid, uid, hello/start replies), Ping answered, Stop → `daemon exited (code 0)`, no crash; 10 host tests + `--self-test` pass; loads no XNU, no image, no root |
-| Launcher A2/A3 (source + host tests only) | **not yet verified on the phone** | [`docs/app-milestone-a3.md`](docs/app-milestone-a3.md) — A2 adds KazeSU `su -c` launch + `uid`/SELinux reporting + unprivileged fallback; A3 (`0.2.0-a3`, protocol 3) adds read-only `probe` inventory + Probe/Copy log buttons; 13 host tests + local Gradle build pass; no APK installed since A1 |
+| Launcher A2/A3 | **works on the phone (stub only; unprivileged and rooted)** | [`docs/app-milestone-a3.md`](docs/app-milestone-a3.md) — `0.2.0-a3` (CI run `51151713938`) installed on V2440; unprivileged fallback verified (`uid=10715`, `u:r:untrusted_app:s0:…`), rooted launch after KazeSU grant verified (`uid=0`, `u:r:ksu:s0`, pid 16733); read-only probe (5 lines), Copy log toast and clean Stop (`daemon exited (code 0)`, no orphan) captured |
+| Launcher A4 (source + host tests only) | **pending CI/APK install on the phone** | [`docs/app-milestone-a4.md`](docs/app-milestone-a4.md) — fixes A3 probe reply blanking pid to `0`; adds Status button; daemon 0.2.0 / protocol 4 extends read-only probe with `input_nodes`, parsed `input_devices`, binder/ashmem/config presence, `backlight_max` (7 probe lines); 16 host tests + `--self-test` + local Gradle build pass |
+| Read-only hardware/bridge inventory (M0/early M3) | **captured as root (read-only)** | [`docs/hw-inventory-v2440.md`](docs/hw-inventory-v2440.md) — kernel/config flags, `/dev` nodes, DRM connector (`connected`, `enabled`, `dpms On`, modes `1080x2392`), 8 evdev input devices (`event4 vivo_ts`), backlight `lcd-backlight` max 3515, battery/thermal, VINTF HAL list; no bridge tool run yet |
 | XNU build / `xnuhost` bring-up | not started | — |
 | Display takeover, touch, GPU, Wi-Fi, audio, storage | not started | — |
 | iOS, Metal, CoreAnimation, SpringBoard | not proven | — |
@@ -31,7 +33,9 @@ Tracker: <https://hackios.appaiproxy.com/device/vivo-v50-lite-5g>
 - MediaTek **MT6835** (Dimensity 6300): 2× Cortex-A76 + 6× Cortex-A55
 - **Mali-G57 MC2** (Valhall), vendor GLES driver, `/dev/mali0`, `/dev/dri/card0`
 - 8–12 GB RAM, Android 16
-- Bootloader **locked**; temporary root only (DFRoot + KazeSU), nothing persistent
+- Bootloader **locked**; temporary root only (DFRoot + KazeSU). Persistent `/data` state is
+  limited to `/data/iOS_data` and the KazeSU allowlist entry for `com.vios.launcher`
+  (granted through the manager UI); no partition/boot changes
 
 ## How it is meant to work
 
@@ -49,8 +53,8 @@ No `fastboot`, no recovery, no `adb remount`, no repartitioning, no replaced ven
 ## Repository layout
 
 ```
-app/                     Android launcher (Kotlin, com.vios.launcher, milestone A3)
-daemon/                  viosd, the Rust daemon (A3: read-only stdio JSON inventory probe, KazeSU uid/context)
+app/                     Android launcher (Kotlin, com.vios.launcher, milestone A4)
+daemon/                  viosd 0.2.0, the Rust daemon (A4: protocol 4 read-only stdio JSON inventory probe, KazeSU uid/context)
 runtime/gles-test/       Rust EGL/GLES 3.1 render + readback test (host graphics sanity)
 runtime/display-test/    Rust DRM test (display-test, diag) and the read-only C probe
                          src/diag-readonly.c — documented read-only DRM queries only
@@ -70,7 +74,7 @@ is required if you use CI.
 - Artifacts: `display-test-aarch64-android`, `gles-test-aarch64-android`,
   `diag-readonly-aarch64-android` (30-day retention)
 - Launcher workflow: [`.github/workflows/build-app-v2440.yml`](.github/workflows/build-app-v2440.yml)
-  — artifact `vios-launcher-a3-debug-apk`, signed with a project debug key (`CN=ViOS debug`)
+  — artifact `vios-launcher-a4-debug-apk`, signed with a project debug key (`CN=ViOS debug`)
   so `adb install -r` updates install in place across CI runs; contains `libviosd.so`
 
 Locally, with Rust and the Android NDK:

@@ -1,8 +1,11 @@
 # App Milestone A3 — Read-Only Probe and Launcher Controls
 
-**Status:** source + local host checks complete (2026-12-22). **Not installed or run on the
-V2440 yet**; every on-device claim below is still unverified. A1 is the last build verified
-on the phone; A2 (KazeSU launch/identity/fallback) and A3 are in source and CI only.
+**Status:** **verified on the V2440 on 2026-12-23** (A3 APK `0.2.0-a3`, versionCode 3,
+CI run `51151713938`). Unprivileged fallback, rooted launch through KazeSU, the protocol-3
+read-only `probe`, `Copy log` and `Stop daemon` were all captured on the phone. One A3
+launcher bug was found on-device (probe reply blanked the displayed pid to `0`) and is
+fixed in A4. The A4 probe extension is tracked separately in
+[`docs/app-milestone-a4.md`](app-milestone-a4.md).
 
 ## What A3 adds
 
@@ -62,17 +65,48 @@ Set-Location E:\ViOS\app
   `vios-launcher-a3-debug-apk`.
 - These are host/CI checks only; they do not prove any behavior on the V2440.
 
-## On-device verification still needed (owner's yes for APK install)
+## On-device verification (V2440, 2026-12-23)
 
-1. Install the CI APK (`adb install -r`; persistent change, needs explicit yes).
-2. A2 checks: grant KazeSU -> expect `identity| rooted uid=0 context=...`; deny -> expect
-   `root unavailable` + unprivileged fallback without claiming root.
-3. Start daemon, press `Probe (read-only)`: expect the five `probe:` lines plus
-   `reply| probe: probe complete (read-only; nothing opened, nothing written)`; confirm
-   values match the phone (do not infer Vulkan version/extensions from presence checks).
-4. Press `Copy log`: toast + clipboard content.
-5. Press `Stop daemon`: `shutdown` reply, `daemon exited (code 0)`, no orphan process.
-6. No `FATAL EXCEPTION` in logcat.
+The CI APK was installed in place with `adb install -r` (same project debug key; user
+authorized the A3 install). `versionCode=3`, `versionName=0.2.0-a3`,
+`lastUpdateTime=2026-12-23 19:06:26`.
+
+1. **Unprivileged fallback (A2):** with `com.vios.launcher` not yet allowlisted in
+   KazeSU, pressing Start produced
+   `KazeSU spawn failed: IOException: Cannot run program "su": error=13, Permission denied`,
+   then `root unavailable; spawned libviosd.so unprivileged (A1 fallback)` and
+   `identity| unprivileged (root not obtained) uid=10715 context=u:r:untrusted_app:s0:c203,c258,c512,c768`.
+   The daemon banner reported `viosd 0.1.0 starting (protocol 3, pid 10427, uid 10715, stub)`
+   and hello/start replies succeeded. Status showed `daemon: running / stub`.
+2. **A3 Probe, unprivileged:** press Probe → five `probe:` lines, with
+   `kernel=?` (untrusted_app cannot read `/proc/sys/kernel/osrelease`), the 17 `dma_heap`
+   names, `vulkan_hal=[/vendor/lib64/hw/vulkan.mali.so]`, `vulkan_icd=[]`,
+   `ios_data_dir=yes ios_data_image=no`, and
+   `reply| probe: probe complete (read-only; nothing opened, nothing written)`.
+   Screenshot: `artifacts/a3-shot-probe-unprivileged.png` (untracked).
+3. **Stop daemon, unprivileged:** `shutdown` → `daemon| info: shutdown requested` →
+   `reply| shutdown: bye` → `daemon exited (code 0)`; status
+   `daemon: not running / stopped`; `ps -A | grep -i viosd` empty (no orphan).
+4. **Copy log:** tap showed the `log copied` toast; the clipboard value itself was not
+   readable from `adb shell` (`cmd clipboard get` unavailable), so only the toast and the
+   code path are claimed.
+5. **Rooted launch (A2) after KazeSU allowlist grant:** the KazeSU manager App Profile was
+   used to grant root to `com.vios.launcher`; KazeSU then stored the app in
+   `/data/adb/ksu/.allowlist` (persistent entry, `u:r:ksu:s0`, file mtime
+   2026-12-23 19:19). Pressing Start logged
+   `requested KazeSU for libviosd.so; waiting for daemon identity`,
+   `viosd 0.1.0 starting (protocol 3, pid 16733, uid 0, stub)`,
+   `identity| rooted uid=0 context=u:r:ksu:s0`; `ps -A` showed
+   `root 16733 … libviosd.so`. Screenshot: `artifacts/a3-shot-rooted-start.png`.
+6. **A3 Probe, rooted:** six lines (five `probe:` + reply) with
+   `uid=0 selinux=u:r:ksu:s0 kernel=5.15.197-android13-8-00025-g1d041f251b70-ab15471564`
+   and the same GPU/dma-heap/Vulkan presence values. Screenshot:
+   `artifacts/a3-shot-rooted-probe.png`. This screenshot also shows the A3 status-line
+   bug: `pid 0, uid=0 context=u:r:ksu:s0, root, stub` (probe reply has no `pid`; fixed in
+   A4).
+7. **Stop daemon, rooted:** `shutdown (#14)` → `shutdown requested` → `reply| shutdown: bye`
+   → `daemon exited (code 0)`; status `daemon: not running / stopped`; `ps -A | grep -i
+   viosd` empty. No `FATAL EXCEPTION` in logcat.
 
 ## Limits
 
