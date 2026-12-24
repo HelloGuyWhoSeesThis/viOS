@@ -1,0 +1,262 @@
+[163305.849] xnuhost I xnuhost: session ABI 1, mode bench, pid 8129
+[163305.849] xnuhost I versions: runtime unknown (git unknown), kernel unknown, kernel.kc unknown, image unknown unknown unknown format unknown, app unknown
+[163305.851] xnuhost I switches: session-mode=hosted stop-loop=wait takeover-reclaim=1 takeover-swappiness=keep oneios-blur-render-pass=0 task-trim=1 timer-coalesce=1 ram-fit-terms=tasks ram-ondemand=0 uclamp-rule=work gpu-down=governor gpu-kgsl-ui-rb=0 gpu-off-level=1 cpu-ui-hold-ms=0 frame-gap-probe=0 gpu-blob-entries=65532 wifi-ring-wait=1 wifi-send-wait=1 wifi-buffers=1 wifi-joined-scan=cache encoder-10bit=main10 encoder-warmup=1 display-post=apart display-present=ahb display-ack=done decoder=auto decoder-codecs=h264,hevc,vp9,av1 astc=0 sensors=auto sensors-hz=20 sensors-light=auto product-id=auto memory-class=off brightness-hold-off=0 clocks-top=hardware haptic-min-intensity=0 oneios-motion=0 oneios-als-spu=0 oneios-wifi-rssi=1 oneios-telemetry-jobs=0 oneios-pool-cut=1 oneios-pressure-big=512 oneios-disable-allowed=1 oneios-nested-exact=1 oneios-upgrade-flush=0 oneios-fill-fast-fault=1 oneios-audio-rt=1 oneios-audio-curve=1 oneios-codec-irq=1 oneios-idle-spares=1 oneios-bo-cache-idle=1 oneios-keep-room=8 oneios-dl-full=1 shen
+[163305.851] xnuhost I performance switches: display=none display-drm-gpu-blit=0 gpu-level=deadline gpu-anim-hold-ms=0 ram-session-reserve-mib=2048 thermal-cap-dwell-ms=0 thermal-cap-uclamp-max=off
+[163305.851] xnuhost I host: vivo-v50-lite-5g (vivo V50 Lite 5G (V2440, MT6835)), matched by ro.product.model=V2440; read: ro.product.model=V2440 ro.product.device=V2440 ro.board.platform=mt6835 ro.soc.model=MT6835 ro.soc.manufacturer=Mediatek soc0.soc_id=MT6835 dt=mediatek,MT6835; defaults: gpu=2d, session-mode=hosted, panel-fallback=1080x2392@120, width=720 not taken (the command line or the image set gives it), height=1594 not taken (the command line or the image set gives it), scale=2 not taken (the command line or the image set gives it), hz=60, return-graceful-ms=4000, astc=0, hw-backend=treble, hw-backend-fallback=1, ram-session-reserve=2048M, sensors-hz=20
+[163305.851] xnuhost I host: page 4096, user VA 39 bits, counter 13000000 Hz, PAC no
+[163305.851] xnuhost I memory: oom_score_adj -1000 inherited from init raised to 0 (hw-backend=treble): out of memory ends xnuhost, not the phone
+[163305.851] xnuhost I memory: the guest gets 256 MiB (ram=SIZE); what fits beside the session's needs: 88 MiB (MemAvailable 3248 MiB less 2048 MiB headroom, 256 MiB for the GPU's own, 400 tasks, 150 awake at 4096 KiB and 250 trimmed at 1024 KiB (850 MiB: their page tables and kernel memory) and 7% of the guest for holding it); the host keeps about 1868 MiB at the peak
+[163305.851] xnuhost E memory: ram=256 MiB is more than this host can hold without swapping it (88 MiB fit): the host will swap iOS's RAM; give ram=auto or ram=0M
+[163305.852] xnuhost I usb: state adb, config adb, UDC 11201000.usb0 configured
+[163305.852] xnuhost I timebase: 13000000 Hz host -> 24000000 Hz guest (24/13; droidvm-timebase-hz=24000000, stub fast-path on)
+[163305.852] xnuhost I memory: vm.max_map_count raised from 65530 to 1048576
+[163305.856] xnuhost I tasks: factory pid 8131, stub region 0x7e00000000, stub 16972 bytes, filter 30 instructions, non-pac-emu stub fast-path on; hand-off spins adaptive <=16 us (multi-core hot) (vCPU) and adaptive <=16 us (multi-core hot) (iOS thread), maps carried by the next release (map-defer=1)
+[163305.857] xnuhost I tasks: trim: a task with no thread released for 30 s has its host mappings dropped (task-trim=1): their page tables and VMAs go back to the host, and it faults in again what it touches; tasks idle 10 s when host MemAvailable is under the headroom
+[163305.857] xnuhost I display: the panel's modes were not read (a bench run): 1080x2392 at 120 Hz assumed (panel-fallback=)
+[163305.858] xnuhost I display: none, guest frame 64x64 at 60 Hz, @3x (21x21 points)
+[163305.858] xnuhost I display: the frame's pixels: B,G,R,X 8-bit sRGB, 4 bytes a pixel, stride 256 (display-format=bgrx)
+[163305.859] xnuhost I kernel: /data/local/tmp/xh-gate/testimage/kernel.kc, MH_EXECUTE arm64, link base 0xfffffff007004000, 2 segments, 0 members
+[163305.859] xnuhost I non-pac-emu: on (host lacks hardware PAC; emulating PAC/LSE/RCpc SIGILL traps with 1:1 ARMv8.0 text/kernel patching)
+[163305.860] xnuhost I non-pac-emu: kernel LSE stub pool 4 MiB at 0x1fffc00000..0x2000000000
+[163305.860] xnuhost I memory: 2 MiB host pages: not asked (ram-huge=0, or ram-giveback=1: a give-back's pieces would split them); shmem_enabled never, hpage_pmd_size 2097152, hugetlb pool 0 free of 0 KiB pages; the memfd's offset 0 is at 0x2000000000, 16 KiB below the window
+[163305.860] xnuhost I memory: 254 MiB at 0x2000004000, physical = virtual (slide 0x2ff9000000); I/O aperture 0x8000000
+[163305.905] xnuhost I memory: the host at the start (before the guest's RAM is held; MiB): MemTotal 11630, MemFree 306, MemAvailable 3248; anonymous 3587, page cache 2106 (dirty 0), shmem 170, mlocked 7, unevictable 7; the kernel's: unreclaimable slab 576, reclaimable slab 352, kernel stacks 148, page tables 286, vmalloc 406, per-CPU 14; swap 9039 of 12287 used (swap cache 13); other keys: CmaTotal 528; zram0: 9038 MiB of pages in 2224 MiB of RAM (compressed 2120, most 3783 MiB; same pages 332), backing_dev /data/vendor/swap/zram; dma-buf heap pools 222 MiB; min_free_kbytes 13718, watermark_scale_factor 48, swappiness 60, the zones' high watermarks 125 MiB; processes by anonymous memory (MiB): android.youtube x2 123 (swap 811, shmem 4), ndroid.systemui 330 (swap 239, shmem 19), system_server 325 (swap 223, shmem 32), droid.launcher3 188 (swap 173, shmem 5), app.lawnchair 56 (swap 287, shmem 10), ocessService0:0 x5 138 (swap 184, shmem 8), main x6 81 (swap 235, shmem 5), ileged_process0 x2 54 (swap 187, shmem 5), ndroid.settings 1
+[163305.905] xnuhost I memory: ram-giveback=1: the guest's RAM is faulted in as it is used and its free pages are given back (0058); not prefaulted, not locked
+[163305.905] xnuhost I image set: no manifest.json in /data/local/tmp/xh-gate/testimage: its disks are not verified and carry no identity
+[163305.905] xnuhost I disk: a flush of a writable disk runs on the disk's flush thread when the guest's driver asks for that (blk-late-flush=1)
+[163305.905] xnuhost I disk 0: /data/local/tmp/xh-gate/testimage/os.img, 1 MiB, read-only
+[163305.907] xnuhost I disk 1: /data/local/tmp/xh-gate/work/testdata/data.img, 32768 MiB, Data store
+[163305.907] xnuhost I sensors: off: sensors=auto reads the phone's sensor hub, and the bridges are off (no phone)
+[163305.907] xnuhost I gpu: 2D: oneios-gpu-metal=0: no Metal accelerator; CoreAnimation composites on the CPU
+[163305.915] xnuhost I gpu: treble probe: mali-proprietary (udmabuf=no, dma_heap=system,mtk_mm,system-uncached, composer=aidl, allocator=hidl) -> 2D only (/dev/mali0 proprietary Mali driver; no Mali Metal translator yet)
+[163305.916] xnuhost I identity: /product product-id 198f22780020de24b092bead6616e6f88085e33c (the iPhone18,2's) (product-id=auto; MobileGestalt's MGIsDeviceOfType, CoreMotion's platform)
+[163305.916] xnuhost I identity: profile serial unset, mlb unset, imei unset, model unset, ecid kept with the Data store, udid-version unset (MobileGestalt's own), production-fuses auto
+[163305.916] xnuhost I gpu: astc=0: /product graphics-featureset-fallbacks without APPLE2 and MTL2,2 (no ASTC)
+[163305.917] xnuhost I identity: production-fuses=auto -> 0 (kernel predates 0124 oneios-appleid-compat injection)
+[163305.917] xnuhost I identity: cda5e7d3e841dba7 (/chosen oneios-identity: what MobileGestalt reads; hosted 0084 keeps its cache while it stays)
+[163305.917] xnuhost I placed: entry 0x2000005000, boot_args 0x200001c000, device tree 14560 bytes, 0 MiB of the window used; boot-args "debug=0x14e serial=3 -v kt_fixed_zones=120 -no_slto_panic ml-timeout-lock-panic-scale=40 tlto_us=0 sheng-smp=1 armcpu-self-ipi=1 armcpu-spi-ipi=1 use_contiguous_hint=0 interrupt-masked-debug-mode=0 sched_preemption_disable_debug_mode=0 wdt=-1 native-source-storage=1 vgpu-3d=1 droidvm-gpu-metal=1 droidvm-timebase-hz=24000000 offline-legacy-unit-scale=3 sheng-vsync=60 oneios-gpu-metal=0"
+[163305.918] xnuhost I cpu: a trapped dc set/way ends the loop of its level at once (setway-skip=1)
+[163305.918] xnuhost I cpu0: entering the kernel at 0x2000005000
+[163305.918] guest     TESTKERNEL: entered
+[163305.918] guest     PASS boot_args revision and version
+[163305.918] guest     PASS boot_args.virtBase is where the kernel runs (no MMU switch)
+[163305.918] guest     PASS memory fields
+[163305.918] guest     PASS host-call vector ABI
+[163305.918] guest     PASS xh_info agrees with boot_args
+[163305.918] guest     PASS the device tree's root
+[163305.918] guest     PASS /chosen/xnuhost vector
+[163305.918] guest     PASS the RAM's size agrees: boot_args.memSize, /chosen dram-size, xh_info.ram_size
+[163305.918] guest     TESTKERNEL: RAM 254 MiB
+[163305.918] guest     PASS /cpus has the three CPUs
+[163305.918] guest     PASS /arm-io has the board's devices
+[163305.918] guest     PASS TPIDR_EL1 write and read (XNU's current thread)
+[163305.918] guest     PASS CurrentEL reads as EL1
+[163305.918] guest     PASS the boot CPU starts with interrupts masked
+[163305.918] guest     PASS msr daifclr/daifset drive cpu->irq_masked
+[163305.918] guest     PASS another EL1 register reads back what was written (shadow)
+[163305.918] guest     PASS tlbi is accepted
+[163305.918] guest     PASS set_upcalls
+[163305.929] guest     PASS the timer fires after its deadline and wakes cpu_idle
+[163305.929] guest     PASS the line is low again after end-of-interrupt
+[163305.929] guest     PASS irq_take takes an SGI by host call (fix-mach-rpc), the line low again after its end-of-interrupt
+[163305.953] guest     PASS five timer interrupts were delivered into running kernel code
+[163305.953] guest     PASS and the interrupted computation's integer and floating-point state survived
+[163305.953] guest     PASS frame_resume of an unmasked frame with the line up takes the interrupt at once
+[163305.959] guest     PASS CNTV_CVAL_EL0/CNTV_CTL_EL0 arm the same timer
+[163305.959] guest     PASS ICC_IAR1_EL1 reads no pending interrupt
+[163305.959] guest     PASS cpu_start of CPU 1
+[163305.959] xnuhost I cpu1: entering the kernel at 0x20000058cc
+[163305.959] guest     PASS CPU 1 ran its entry and its SGI reached CPU 0
+[163305.959] guest     PASS a CPU cannot be started twice
+[163305.960] xnuhost I cpu2: entering the kernel at 0x200000526c
+[163305.960] guest     PASS PSCI CPU_ON (hvc) starts CPU 2 at a physical entry address
+[163305.960] guest     PASS and gives it the vector in x1 and its xh_cpu in x2
+[163305.960] guest     PASS the kernel address space reservation
+[163305.960] guest     PASS kernel_map
+[163305.960] guest     PASS the mapping and the window show the same page
+[163305.960] guest     PASS kernel_map refuses addresses outside the reservation and outside RAM
+[163305.960] guest     PASS kernel_unmap, and the page mapped again elsewhere
+[163305.960] guest     PASS mmio_emulate: a load from GICD_PIDR2 on a frame, pc advanced
+[163305.960] guest     PASS mmio_emulate: a store with writeback reaches the device
+[163305.960] guest     PASS mmio_emulate refuses an address outside the aperture
+[163305.960] guest     PASS io_map refuses an address outside the aperture
+[163305.960] guest     PASS GICD_PIDR2 by a trapped load says GICv3
+[163305.960] guest     PASS virtio-mmio block device at the first window (trapped loads)
+[163305.960] guest     PASS the same register by the mmio_read host call
+[163305.960] guest     PASS the image is offered read-only (F_RO) and VERSION_1
+[163305.960] guest     PASS FEATURES_OK accepted
+[163305.960] guest     PASS queue 0 is free and large enough
+[163305.960] guest     PASS capacity from the configuration space
+[163305.960] xnuhost I virtio blk#0: the guest's driver is up (features 0x100000020, 1 queue(s) ready)
+[163305.964] guest     PASS sector 77 read through the virtqueue
+[163305.964] guest     PASS the device raised its interrupt status
+[163305.964] guest     PASS text_fixup: TPIDRRO_EL0 reads become TPIDR_EL0 reads, TPIDR_EL0 reads (the CPU number) become 0
+[163305.964] guest     PASS ram_discard gives pages back (they read as zero)
+[163305.965] guest     PASS ram_discard of a run of pages: the run reads zero, the pages beside it keep their data
+[163305.965] guest     PASS ram_discard refuses an unaligned range, an empty one and one outside the RAM (-EINVAL), and changes nothing
+[163305.965] guest     PASS wall_time
+[163305.967] guest     PASS task_map of a code page at 0x100000000
+[163305.967] guest     PASS task_map refuses the stub's region
+[163305.969] guest     PASS thread_create
+[163305.970] guest     PASS svc #0x80 arrives as a system-call trap with x16 and x0 intact
+[163305.970] guest     PASS a store to an unmapped page arrives as a fault
+[163305.970] guest     PASS the thread register and a vector register came back unchanged
+[163305.970] guest     PASS the kernel maps the page (pmap_enter)
+[163305.970] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000014 esr 0x0 access 0 insn 0xd4200020; pc 0x100000014 lr 0x0 sp 0x0 fp 0x0 x0 0x7 x1 0x200000000 x2 0x0 x3 0x0 x8 0x0 x16 0x1 x17 0x0
+[163305.970] guest     PASS the store is retried, then brk traps
+[163305.970] guest     PASS brk after a fault: no syndrome of that fault, and the brk instruction for the kernel
+[163305.970] guest     PASS the task's store is visible in the kernel's view of the page (shared memory)
+[163305.970] guest     PASS task_write and task_read (copyout, copyin)
+[163305.971] guest     PASS task_protect
+[163305.971] guest     PASS a store to the page made read-only faults
+[163305.971] guest     PASS a map and an unmap of another page before the thread runs
+[163305.971] guest     PASS the unmap came after the map: the store faults
+[163305.971] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000014 esr 0x0 access 0 insn 0xd4200020; pc 0x100000014 lr 0x0 sp 0x0 fp 0x0 x0 0x7 x1 0x300000000 x2 0x0 x3 0x0 x8 0x0 x16 0x1 x17 0x0
+[163305.971] guest     PASS a map given before the run is in place when the thread runs
+[163305.971] guest     PASS an unmap while the task's thread is stopped
+[163305.971] guest     PASS it is in force when the thread runs again: the store faults
+[163305.971] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163305.971] guest     PASS deferred unmaps: a page mapped and loaded
+[163305.971] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x2222 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163305.971] guest     PASS an unmap and a new map of the same address, queued: the thread sees the new page
+[163305.971] guest     PASS 301 unmaps while the thread is stopped (more than the queue holds): the last is in force
+[163305.972] guest     PASS task_read after a queued map reads the page, after a queued unmap it fails
+[163305.972] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x3333 x1 0x600000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163305.972] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x0 x1 0x600000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163305.972] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x4444 x1 0x600000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163305.972] guest     PASS ram_discard of a page a task maps: the task reads zero, then what the kernel writes into the page again
+[163305.972] guest     PASS ram_discard of a page whose unmap is queued: the task faults at its next run, the page's new data is not seen
+[163305.973] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163305.978] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163305.984] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163305.989] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163305.992] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163305.994] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163305.995] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.000] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.003] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.005] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.006] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.009] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.011] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.018] xnuhost I memory: host MemAvailable 3247 MiB of 11630 MiB; the guest's RAM holds 0 of 256 MiB; given back 0 MiB of free pages in 4 calls (0 failed, 0 ms)
+[163306.019] xnuhost I memory: the guest's RAM: 0 MiB in the host's RAM, 0 MiB swapped out by the host; host swap 9039 of 12287 MiB used, page tables 286 MiB (xnuhost's own 0 MiB; 293500 KiB a live task (1 live)); 2 MiB pages: host ShmemHugePages 0 MiB, ShmemPmdMapped 0 MiB; unreclaimable slab 576 MiB, kernel stacks 148 MiB
+[163306.019] xnuhost I memory: fixed RAM: given back as freed (ram-giveback=1); prefaulted 0 of 256 MiB, locked 0 MiB (VmLck; host Mlocked 7 MiB); give-back refused 0 calls; since the last line: host swap-ins +11, swap-outs +0 pages, xnuhost major faults +100, minor +203
+[163306.020] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.028] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.031] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.034] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.037] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.040] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.043] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.047] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.052] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.053] xnuhost I virtio: 60 s: blk#0 q0 +1
+[163306.055] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.058] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.059] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.060] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.062] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.063] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.064] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.065] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.067] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.068] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.071] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.073] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.076] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.079] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.081] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.083] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.085] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.088] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.090] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.093] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.095] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.098] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.108] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.115] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.117] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.120] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.121] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.124] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.126] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.131] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.135] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.138] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.140] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.141] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.143] xnuhost I tasks: pid 8138 (tid 8139): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x1111 x1 0x400000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163306.684] guest     PASS unmap race: 200 rounds, the thread that did not carry a queued unmap never sees the old page
+[163306.684] guest     PASS unmap race: the second thread destroyed
+[163307.108] guest       cross-call to a vCPU in the hand-off: taken 0x0000000000000014 of 20, slowest (us) 0x00000000000041e3, mean (us) 0x0000000000000460 (hex)
+[163307.108] guest     PASS cross-call: an SGI to a vCPU whose thread spins in user code is taken each time, within 500 ms
+[163307.108] guest     PASS cross-call: the thread then ends its loop (brk)
+[163307.108] guest     PASS cross-call: the thread destroyed, the word unmapped
+[163307.128] guest     PASS a looping thread is preempted by the timer
+[163307.129] guest     PASS and the timer interrupt is then taken by the kernel
+[163307.129] guest     PASS thread_destroy
+[163307.129] guest     PASS task_unmap
+[163307.231] guest     PASS task_destroy
+[163307.233] guest     PASS jit: task_map of a W+X page (MAP_JIT)
+[163307.233] guest     PASS jit: the same physical page mapped read-execute at a second address (the W^X alias)
+[163307.233] guest     PASS jit: the writer stub mapped
+[163307.234] guest     PASS jit: code written through the RW alias runs through the RX alias (x0 = 0x5a at the brk)
+[163307.234] guest     PASS jit: the thread's store through the RW alias is in the kernel's view of the page
+[163307.234] guest     PASS jit: thread_destroy
+[163307.234] guest     PASS jit: unmap the aliases
+[163307.335] guest     PASS jit: task_destroy
+[163307.337] guest     PASS jit icache (RX alias resident)
+[163307.338] guest     PASS jit icache: dc cvau / ic ivau on the resident RX alias, then the code runs (x0 = 0x5b)
+[163307.338] guest     PASS jit icache: no fault on the resident RX alias
+[163307.439] guest     PASS jit icache: thread_destroy, task_destroy
+[163307.442] guest     PASS jit icache (RX alias never touched)
+[163307.443] guest       jit icache (RX alias never touched): cache maintenance at pc 0x0000000110000018 faulted: access 0x0000000000000001 esr 0x0000000092000145
+[163307.443] guest     PASS jit icache: dc cvau / ic ivau as the RX alias's first access, then the code runs (x0 = 0x5b)
+[163307.443] guest     PASS jit icache: a cache maintenance fault on the RX alias is a read (ISS.CM), not a write
+[163307.443] guest     PASS jit icache: the never-touched RX alias faulted once and was mapped read-execute
+[163307.544] guest     PASS jit icache: thread_destroy, task_destroy
+[163307.544] guest     TESTKERNEL: all passed
+[163307.556] xnuhost I stopping: the guest halted on cpu0 (reason 0, code 0)
+[163307.556] xnuhost I versions: runtime unknown (git unknown), kernel unknown, kernel.kc unknown, image unknown unknown unknown format unknown, app unknown
+[163307.556] xnuhost I memory: host MemAvailable 3248 MiB of 11630 MiB; the guest's RAM holds 0 of 256 MiB; given back 0 MiB of free pages in 4 calls (0 failed, 0 ms)
+[163307.563] xnuhost I memory: the guest's RAM: 0 MiB in the host's RAM, 0 MiB swapped out by the host; host swap 9044 of 12287 MiB used, page tables 287 MiB (xnuhost's own 0 MiB); 2 MiB pages: host ShmemHugePages 0 MiB, ShmemPmdMapped 0 MiB; unreclaimable slab 576 MiB, kernel stacks 149 MiB
+[163307.563] xnuhost I memory: fixed RAM: given back as freed (ram-giveback=1); prefaulted 0 of 256 MiB, locked 0 MiB (VmLck; host Mlocked 7 MiB); give-back refused 0 calls; since the last line: host swap-ins +18, swap-outs +1230 pages, xnuhost major faults +28, minor +1121
+[163307.563] xnuhost I usb: state adb, config adb, UDC 11201000.usb0 configured (at the stop)
+[163307.563] xnuhost I cpu0: started, 6 interrupts (9 timer, 2 IPI acknowledged, 1 re-raised), 36 device accesses, 12 emulated instructions, 319 task traps
+[163307.563] xnuhost I cpu1: started, 0 interrupts (0 timer, 22 IPI acknowledged, 0 re-raised), 0 device accesses, 0 emulated instructions, 221 task traps
+[163307.563] xnuhost I cpu2: started, 0 interrupts (0 timer, 0 IPI acknowledged, 0 re-raised), 0 device accesses, 0 emulated instructions, 0 task traps
+[163307.563] xnuhost I emulated: insn 0xd538d088 1 times (first at pc 0x200000ce14)
+[163307.563] xnuhost I emulated: insn 0xd538cc08 1 times (first at pc 0x200000db70)
+[163307.563] xnuhost I emulated: insn 0xd518d094 1 times (first at pc 0x200000ce10)
+[163307.563] xnuhost I emulated: insn 0xd518c008 1 times (first at pc 0x200000ceb4)
+[163307.563] xnuhost I emulated: insn 0xd538c008 1 times (first at pc 0x200000ceb8)
+[163307.563] xnuhost I emulated: insn 0xd508871f 1 times (first at pc 0x200000cebc)
+[163307.563] xnuhost I emulated: insn 0xd5384253 1 times (first at pc 0x200000ce18)
+[163307.563] xnuhost I emulated: insn 0xd50342ff 1 times (first at pc 0x200000ce64)
+[163307.563] xnuhost I emulated: insn 0xd51be348 1 times (first at pc 0x200000da5c)
+[163307.563] xnuhost I emulated: insn 0xd51be333 1 times (first at pc 0x200000da60)
+[163307.563] xnuhost I emulated: insn 0xd50342df 1 times (first at pc 0x200000ce6c)
+[163307.563] xnuhost I emulated: insn 0xd4000002 1 times (first at pc 0x200000dce4)
+[163307.564] xnuhost I perf: 1.7 s since the start: 540 task traps (317/s): syscall 1, fault 307, interrupt 21, other 211; futex sleeps: vCPU 631, iOS thread 534 (of 540 hand-offs each way); futex wakes 0 + 534; task_map 25818 carried by a release, 0 ordered; task_unmap 510 queued, 0 ordered; timer_set 15 (8 to the host timer, 0 kept it; 0 early signals armed it again)
+[163307.564] xnuhost I perf:   queue: 301 maps and unmaps joined to the one before (one host call less each); uclamp: 0 given to iOS threads, 0 to vCPU threads (their own: 0 at each guest idle); interrupt lines raised on other vCPUs: 23 signalled or woken (20 of them by a kick of the iOS thread they wait for, sent by the raiser), 0 already up (no signal); kicks of iOS threads sent again 0 (not back 200 ms after the first)
+[163307.564] xnuhost I perf:   release: 0 affinity requests (sched_setaffinity hook), 0 targeting a different E/P core class; the host's work before each release 962.13 us on average (placement, uclamp, the queue)
+[163307.564] xnuhost I perf:   up (trap->vCPU)    n      540  mean   98.10  p50   28.67  p90  114.69  p99  2621.44  max    6793.5 us
+[163307.564] xnuhost I perf:   down (vCPU->task)  n      540  mean  198.18  p50   40.96  p90  196.61  p99  5242.88  max   11852.9 us
+[163307.564] xnuhost I perf:   kernel: syscall    n        1  mean   18.77  p50   18.77  p90   18.77  p99    18.77  max      18.8 us
+[163307.564] xnuhost I perf:   kernel: fault      n      307  mean  610.74  p50  262.14  p90 1048.58  p99  6291.45  max   11995.9 us
+[163307.564] xnuhost I perf:   kernel: interrupt  n       21  mean 5016.00  p50    8.19  p90   10.24  p99 105179.77  max  105179.8 us
+[163307.564] xnuhost I perf:   kernel: other      n      209  mean 4526.68  p50  655.36  p90 3670.01  p99 117440.51  max  429478.1 us
+[163307.564] xnuhost I perf:   order: unmap       n        6  mean  224.85  p50  262.14  p90  373.77  p99   373.77  max     373.8 us
+[163307.564] xnuhost I perf:   order: protect     n      101  mean 2129.44  p50 2621.44  p90 3145.73  p99  3913.15  max    3913.2 us
+[163307.564] xnuhost I perf:   order: clone       n        6  mean  525.08  p50  327.68  p90 1749.54  p99  1749.54  max    1749.5 us
+[163307.564] xnuhost I perf:   maps by release    n      312  mean  970.89  p50  229.38  p90 2621.44  p99  5242.88  max    5911.6 us
+[163307.564] xnuhost I perf:   kick               n       21  mean  875.40  p50   81.92  p90  114.69  p99 16850.23  max   16850.2 us
+[163307.564] xnuhost I perf: qos: the iOS threads' turns, % of each vCPU's wall time (realtime/UI/default/background): cpu0 ? 0/0/14/0, cpu1 ? 0/0/36/0, cpu2 ? 0/0/0/0
+[163307.564] xnuhost I perf: cpu0: 34% of a core; of its wall time 86% kernel, 14% an iOS thread's turn, 1% idle; 187 traps/s; last on host CPU 1; waited for a host CPU 4% (runnable, not running); trap counts: syscall 1, fault 107, interrupt 1, other 210
+[163307.564] xnuhost I perf: cpu1: 8% of a core; of its wall time 63% kernel, 36% an iOS thread's turn, 1% idle; 130 traps/s; last on host CPU 7; waited for a host CPU 5% (runnable, not running); trap counts: syscall 0, fault 200, interrupt 20, other 1
+[163307.565] xnuhost I perf: cpu2: 88% of a core; of its wall time 100% kernel, 0% an iOS thread's turn, 0% idle; 0 traps/s; last on host CPU 7; waited for a host CPU 6% (runnable, not running); trap counts: syscall 0, fault 0, interrupt 0, other 0
+[163307.565] xnuhost I disk os.img: since the start: reads 1 (0 MiB), writes 0 (0 MiB), flushes 0 in 0 ms
+[163307.617] xnuhost I memory: the host at its lowest MemAvailable (3247 MiB, 1 s after the start; MiB): MemTotal 11630, MemFree 304, MemAvailable 3247; anonymous 3589, page cache 2106 (dirty 0), shmem 171, mlocked 7, unevictable 7; the kernel's: unreclaimable slab 576, reclaimable slab 352, kernel stacks 148, page tables 286, vmalloc 406, per-CPU 14; swap 9039 of 12287 used (swap cache 13); other keys: CmaTotal 528; zram0: 9038 MiB of pages in 2224 MiB of RAM (compressed 2120, most 3783 MiB; same pages 332), backing_dev /data/vendor/swap/zram; dma-buf heap pools 222 MiB; min_free_kbytes 13718, watermark_scale_factor 48, swappiness 60, the zones' high watermarks 125 MiB; processes by anonymous memory (1 s after the start; MiB): android.youtube x2 123 (swap 811, shmem 4), ndroid.systemui 330 (swap 239, shmem 19), system_server 326 (swap 223, shmem 32), droid.launcher3 188 (swap 173, shmem 5), app.lawnchair 56 (swap 287, shmem 10), ocessService0:0 x5 138 (swap 184, shmem 8), main x6 81 (swap 235, shmem 5), ileged_process0 x2 54 (swa
+[163307.617] xnuhost I memory: the guest's RAM: 256 MiB held to the end, 0 MiB of it locked; the exit gives all of it back to the host
+[163307.617] xnuhost I exit 0

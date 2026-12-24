@@ -1,0 +1,15 @@
+xnuhost-gate-phone: /data/local/tmp/xh-gate
+xnuhost-gate-phone: kernel 5.15.197-android13-8-00025-g1d041f251b70-ab15471564
+PASS: boot 1: 3 vCPUs, 256 MiB, TESTKERNEL: all passed
+PASS: boot 2a: ram=auto refuses 1 GiB on a faked 4 GiB host with the phone's 2048 MiB headroom (correct)
+PASS: boot 2b: ram=auto gives 1024 MiB with the 1792 MiB headroom, TESTKERNEL: all passed
+PASS: boot 3: nine restarts in place, exit 3
+User signal 1 
+PASS: boot 4: SIGUSR1 prints its last words and dies of it (status 138)
+FAIL: boot 5: the trim
+[163318.909] guest     FAIL trim: after 4 s idle the task's mappings are gone: its run faults at its pc
+[163318.909] guest     FAIL trim: the code page filled again, the load faults at the data page
+[163318.909] guest     PASS trim: the data page filled again, the load reads it as the kernel left it
+[163319.011] guest     PASS trim: the task destroyed
+[163319.011] guest     TESTKERNEL: FAILED
+xnuhost-gate-phone: 5 passed, 1 failed; logs in /data/local/tmp/xh-gate/work

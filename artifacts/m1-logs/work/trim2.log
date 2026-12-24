@@ -1,0 +1,78 @@
+[163378.039] xnuhost I xnuhost: session ABI 1, mode bench, pid 8672
+[163378.039] xnuhost I versions: runtime unknown (git unknown), kernel unknown, kernel.kc unknown, image unknown unknown unknown format unknown, app unknown
+[163378.040] xnuhost I switches: session-mode=hosted stop-loop=wait takeover-reclaim=1 takeover-swappiness=keep oneios-blur-render-pass=0 task-trim=1 timer-coalesce=1 ram-fit-terms=tasks ram-ondemand=0 uclamp-rule=work gpu-down=governor gpu-kgsl-ui-rb=0 gpu-off-level=1 cpu-ui-hold-ms=0 frame-gap-probe=0 gpu-blob-entries=65532 wifi-ring-wait=1 wifi-send-wait=1 wifi-buffers=1 wifi-joined-scan=cache encoder-10bit=main10 encoder-warmup=1 display-post=apart display-present=ahb display-ack=done decoder=auto decoder-codecs=h264,hevc,vp9,av1 astc=0 sensors=auto sensors-hz=20 sensors-light=auto product-id=auto memory-class=off brightness-hold-off=0 clocks-top=hardware haptic-min-intensity=0 oneios-motion=0 oneios-als-spu=0 oneios-wifi-rssi=1 oneios-telemetry-jobs=0 oneios-pool-cut=1 oneios-pressure-big=512 oneios-disable-allowed=1 oneios-nested-exact=1 oneios-upgrade-flush=0 oneios-fill-fast-fault=1 oneios-audio-rt=1 oneios-audio-curve=1 oneios-codec-irq=1 oneios-idle-spares=1 oneios-bo-cache-idle=1 oneios-keep-room=8 oneios-dl-full=1 shen
+[163378.040] xnuhost I performance switches: display=none display-drm-gpu-blit=0 gpu-level=deadline gpu-anim-hold-ms=0 ram-session-reserve-mib=2048 thermal-cap-dwell-ms=0 thermal-cap-uclamp-max=off
+[163378.040] xnuhost I host: vivo-v50-lite-5g (vivo V50 Lite 5G (V2440, MT6835)), matched by ro.product.model=V2440; read: ro.product.model=V2440 ro.product.device=V2440 ro.board.platform=mt6835 ro.soc.model=MT6835 ro.soc.manufacturer=Mediatek soc0.soc_id=MT6835 dt=mediatek,MT6835; defaults: gpu=2d, session-mode=hosted, panel-fallback=1080x2392@120, width=720 not taken (the command line or the image set gives it), height=1594 not taken (the command line or the image set gives it), scale=2 not taken (the command line or the image set gives it), hz=60, return-graceful-ms=4000, astc=0, hw-backend=treble, hw-backend-fallback=1, ram-session-reserve=2048M, sensors-hz=20
+[163378.040] xnuhost I host: page 4096, user VA 39 bits, counter 13000000 Hz, PAC no
+[163378.041] xnuhost I memory: oom_score_adj -1000 inherited from init raised to 0 (hw-backend=treble): out of memory ends xnuhost, not the phone
+[163378.041] xnuhost I memory: the guest gets 256 MiB (ram=SIZE); what fits beside the session's needs: 0 MiB (MemAvailable 1464 MiB less 2048 MiB headroom, 256 MiB for the GPU's own, 400 tasks, 150 awake at 4096 KiB and 250 trimmed at 1024 KiB (850 MiB: their page tables and kernel memory) and 7% of the guest for holding it); the host keeps about 84 MiB at the peak
+[163378.041] xnuhost E memory: ram=256 MiB is more than this host can hold without swapping it (0 MiB fit): the host will swap iOS's RAM; give ram=auto or ram=0M
+[163378.041] xnuhost I usb: state adb, config adb, UDC 11201000.usb0 configured
+[163378.041] xnuhost I timebase: 13000000 Hz host -> 24000000 Hz guest (24/13; droidvm-timebase-hz=24000000, stub fast-path on)
+[163378.041] xnuhost I memory: vm.max_map_count is 1048576
+[163378.047] xnuhost I tasks: factory pid 8674, stub region 0x7c00000000, stub 16972 bytes, filter 30 instructions, non-pac-emu stub fast-path on; hand-off spins adaptive <=16 us (multi-core hot) (vCPU) and adaptive <=16 us (multi-core hot) (iOS thread), maps carried by the next release (map-defer=1)
+[163378.047] xnuhost I tasks: trim: a task with no thread released for 1 s has its host mappings dropped (task-trim=1): their page tables and VMAs go back to the host, and it faults in again what it touches; tasks idle 1 s when host MemAvailable is under the headroom
+[163378.047] xnuhost I display: the panel's modes were not read (a bench run): 1080x2392 at 120 Hz assumed (panel-fallback=)
+[163378.047] xnuhost I display: none, guest frame 64x64 at 60 Hz, @3x (21x21 points)
+[163378.047] xnuhost I display: the frame's pixels: B,G,R,X 8-bit sRGB, 4 bytes a pixel, stride 256 (display-format=bgrx)
+[163378.048] xnuhost I kernel: testimage/kernel.kc, MH_EXECUTE arm64, link base 0xfffffff007004000, 2 segments, 0 members
+[163378.048] xnuhost I non-pac-emu: on (host lacks hardware PAC; emulating PAC/LSE/RCpc SIGILL traps with 1:1 ARMv8.0 text/kernel patching)
+[163378.048] xnuhost I non-pac-emu: kernel LSE stub pool 4 MiB at 0x1fffc00000..0x2000000000
+[163378.048] xnuhost I memory: 2 MiB host pages: not asked (ram-huge=0, or ram-giveback=1: a give-back's pieces would split them); shmem_enabled never, hpage_pmd_size 2097152, hugetlb pool 0 free of 0 KiB pages; the memfd's offset 0 is at 0x2000000000, 16 KiB below the window
+[163378.048] xnuhost I memory: 254 MiB at 0x2000004000, physical = virtual (slide 0x2ff9000000); I/O aperture 0x8000000
+[163378.096] xnuhost I memory: the host at the start (before the guest's RAM is held; MiB): MemTotal 4096, MemFree 0, MemAvailable 1464; anonymous 0, page cache 0 (dirty 0), shmem 0, mlocked 0, unevictable 0; the kernel's: unreclaimable slab 0, reclaimable slab 0, kernel stacks 0, page tables 0, vmalloc 0, per-CPU 0; swap 0 of 0 used (swap cache 0); zram0: 8795 MiB of pages in 2104 MiB of RAM (compressed 1994, most 3783 MiB; same pages 341), backing_dev /data/vendor/swap/zram; dma-buf heap pools 58 MiB; min_free_kbytes 13718, watermark_scale_factor 48, swappiness 60, the zones' high watermarks 125 MiB; processes by anonymous memory (MiB): android.youtube x2 123 (swap 811, shmem 4), ndroid.systemui 347 (swap 241, shmem 19), system_server 327 (swap 224, shmem 32), droid.launcher3 189 (swap 174, shmem 5), app.lawnchair 56 (swap 287, shmem 24), main x6 75 (swap 241, shmem 5), ocessService0:0 x4 111 (swap 149, shmem 6), ileged_process0 x2 55 (swap 187, shmem 4), gle.android.gms 118 (swap 118, shmem 5), ndroid.settings 110 (swap 116), .
+[163378.096] xnuhost I memory: ram-giveback=1: the guest's RAM is faulted in as it is used and its free pages are given back (0058); not prefaulted, not locked
+[163378.096] xnuhost I image set: no manifest.json in testimage: its disks are not verified and carry no identity
+[163378.096] xnuhost I disk: a flush of a writable disk runs on the disk's flush thread when the guest's driver asks for that (blk-late-flush=1)
+[163378.096] xnuhost I disk 0: testimage/os.img, 1 MiB, read-only
+[163378.098] xnuhost I disk 1: work/testdata/data.img, 32768 MiB, Data store
+[163378.098] xnuhost I sensors: off: sensors=auto reads the phone's sensor hub, and the bridges are off (no phone)
+[163378.098] xnuhost I gpu: 2D: oneios-gpu-metal=0: no Metal accelerator; CoreAnimation composites on the CPU
+[163378.100] xnuhost I gpu: treble probe: mali-proprietary (udmabuf=no, dma_heap=system,mtk_mm,system-uncached, composer=aidl, allocator=hidl) -> 2D only (/dev/mali0 proprietary Mali driver; no Mali Metal translator yet)
+[163378.100] xnuhost I identity: /product product-id 198f22780020de24b092bead6616e6f88085e33c (the iPhone18,2's) (product-id=auto; MobileGestalt's MGIsDeviceOfType, CoreMotion's platform)
+[163378.100] xnuhost I identity: profile serial unset, mlb unset, imei unset, model unset, ecid kept with the Data store, udid-version unset (MobileGestalt's own), production-fuses auto
+[163378.100] xnuhost I gpu: astc=0: /product graphics-featureset-fallbacks without APPLE2 and MTL2,2 (no ASTC)
+[163378.100] xnuhost I identity: production-fuses=auto -> 0 (kernel predates 0124 oneios-appleid-compat injection)
+[163378.100] xnuhost I identity: 786f932ad08e301b (/chosen oneios-identity: what MobileGestalt reads; hosted 0084 keeps its cache while it stays)
+[163378.100] xnuhost I placed: entry 0x2000005000, boot_args 0x200001c000, device tree 13808 bytes, 0 MiB of the window used; boot-args "testkernel-trim droidvm-timebase-hz=24000000 offline-legacy-unit-scale=3 sheng-vsync=60 oneios-gpu-metal=0"
+[163378.100] xnuhost I cpu: a trapped dc set/way ends the loop of its level at once (setway-skip=1)
+[163378.101] xnuhost I cpu0: entering the kernel at 0x2000005000
+[163378.101] guest     TESTKERNEL: entered
+[163378.103] xnuhost I tasks: pid 8679 (tid 8680): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x7777 x1 0x200000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163378.103] guest     PASS trim: a task's code and data pages mapped, and a load
+[163378.201] xnuhost I memory: host MemAvailable 1464 MiB of 4096 MiB; the guest's RAM holds 0 of 256 MiB; given back 0 MiB of free pages in 0 calls (0 failed, 0 ms)
+[163378.202] xnuhost I memory: the guest's RAM: 0 MiB in the host's RAM, 0 MiB swapped out by the host; host swap 0 of 0 MiB used, page tables 0 MiB (xnuhost's own 0 MiB; 0 KiB a live task (1 live)); 2 MiB pages: host ShmemHugePages 0 MiB, ShmemPmdMapped 0 MiB; unreclaimable slab 0 MiB, kernel stacks 0 MiB
+[163378.202] xnuhost I memory: fixed RAM: given back as freed (ram-giveback=1); prefaulted 0 of 256 MiB, locked 0 MiB (VmLck; host Mlocked 0 MiB); give-back refused 0 calls; since the last line: host swap-ins +1, swap-outs +0 pages, xnuhost major faults +48, minor +175
+[163378.231] xnuhost I tasks: trim: host MemAvailable 1464 MiB: under the headroom (2048 MiB): tasks idle 1 s are trimmed, legacy unpaced reclaim
+[163378.231] xnuhost E memory: the host is short of memory: MemAvailable 1464 MiB, under the 2048 MiB headroom; its RAM by user (MiB): zram's pool 2104, the rest 1991; page tables 0 KiB for each of 1 live tasks; GPU blobs 0 MiB, inside the guest's RAM; host swap 0 MiB used; xnuhost's oom_score 666 (oom_score_adj 0: the kernel's OOM killer ends the highest first)
+[163382.104] xnuhost I tasks: pid 8679 (tid 8680): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x7777 x1 0x200000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163382.104] guest     FAIL trim: after 4 s idle the task's mappings are gone: its run faults at its pc
+[163382.104] guest       trap kind, far: 0x0000000000000004 0x0000000100000024
+[163382.104] xnuhost I tasks: pid 8679 (tid 8680): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x7777 x1 0x200000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163382.104] guest     FAIL trim: the code page filled again, the load faults at the data page
+[163382.104] xnuhost I tasks: pid 8679 (tid 8680): trap kind 4 signal 5 far 0x100000024 esr 0x0 access 0 insn 0xd4200020; pc 0x100000024 lr 0x0 sp 0x0 fp 0x0 x0 0x8888 x1 0x200000000 x2 0x0 x3 0x0 x8 0x0 x16 0x0 x17 0x0
+[163382.104] guest     PASS trim: the data page filled again, the load reads it as the kernel left it
+[163382.206] guest     PASS trim: the task destroyed
+[163382.206] guest     TESTKERNEL: FAILED
+[163382.206] xnuhost I guest panic: the kernel halted on cpu0 (code 2, a fatal kernel fault): ending the session
+[163382.239] xnuhost I stopping: the guest halted on cpu0 (reason 2, code 2)
+[163382.239] xnuhost I versions: runtime unknown (git unknown), kernel unknown, kernel.kc unknown, image unknown unknown unknown format unknown, app unknown
+[163382.239] xnuhost I memory: host MemAvailable 1464 MiB of 4096 MiB; the guest's RAM holds 0 of 256 MiB; given back 0 MiB of free pages in 0 calls (0 failed, 0 ms)
+[163382.245] xnuhost I memory: the guest's RAM: 0 MiB in the host's RAM, 0 MiB swapped out by the host; host swap 0 of 0 MiB used, page tables 0 MiB (xnuhost's own 0 MiB); 2 MiB pages: host ShmemHugePages 0 MiB, ShmemPmdMapped 0 MiB; unreclaimable slab 0 MiB, kernel stacks 0 MiB
+[163382.245] xnuhost I memory: fixed RAM: given back as freed (ram-giveback=1); prefaulted 0 of 256 MiB, locked 0 MiB (VmLck; host Mlocked 0 MiB); give-back refused 0 calls; since the last line: host swap-ins +183, swap-outs +51 pages, xnuhost major faults +0, minor +1124
+[163382.245] xnuhost I usb: state adb, config adb, UDC 11201000.usb0 configured (at the stop)
+[163382.245] xnuhost I cpu0: started, 0 interrupts (0 timer, 0 IPI acknowledged, 0 re-raised), 0 device accesses, 0 emulated instructions, 4 task traps
+[163382.245] xnuhost I perf: 4.2 s since the start: 4 task traps (1/s): syscall 0, fault 0, interrupt 0, other 4; futex sleeps: vCPU 5, iOS thread 4 (of 4 hand-offs each way); futex wakes 0 + 4; task_map 4 carried by a release, 0 ordered; task_unmap 0 queued, 0 ordered; timer_set 0 (0 to the host timer, 0 kept it; 0 early signals armed it again)
+[163382.246] xnuhost I perf:   queue: 0 maps and unmaps joined to the one before (one host call less each); uclamp: 0 given to iOS threads, 0 to vCPU threads (their own: 0 at each guest idle); interrupt lines raised on other vCPUs: 0 signalled or woken (0 of them by a kick of the iOS thread they wait for, sent by the raiser), 0 already up (no signal); kicks of iOS threads sent again 0 (not back 200 ms after the first)
+[163382.246] xnuhost I perf:   release: 0 affinity requests (sched_setaffinity hook), 0 targeting a different E/P core class; the host's work before each release 7.85 us on average (placement, uclamp, the queue)
+[163382.246] xnuhost I perf:   up (trap->vCPU)    n        4  mean   95.23  p50  131.07  p90  149.15  p99   149.15  max     149.2 us
+[163382.246] xnuhost I perf:   down (vCPU->task)  n        4  mean   48.23  p50   28.67  p90  123.77  p99   123.77  max     123.8 us
+[163382.246] xnuhost I perf:   kernel: other      n        3  mean 1333390.69  p50   65.53  p90 4000068.62  p99 4000068.62  max 4000068.6 us
+[163382.246] xnuhost I perf:   order: unmap       n        1  mean  267.00  p50  267.00  p90  267.00  p99   267.00  max     267.0 us
+[163382.246] xnuhost I perf:   order: clone       n        1  mean  203.15  p50  203.15  p90  203.15  p99   203.15  max     203.2 us
+[163382.246] xnuhost I perf:   maps by release    n        3  mean  184.87  p50  196.61  p90  266.08  p99   266.08  max     266.1 us
+[163382.246] xnuhost I perf: qos: the iOS threads' turns, % of each vCPU's wall time (realtime/UI/default/background): cpu0 ? 0/0/0/0
+[163382.246] xnuhost I perf: cpu0: 90% of a core; of its wall time 100% kernel, 0% an iOS thread's turn, 0% idle; 1 traps/s; last on host CPU 7; waited for a host CPU 5% (runnable, not running); trap counts: syscall 0, fault 0, interrupt 0, other 4
+[163382.278] xnuhost I memory: the host at its lowest MemAvailable (1464 MiB, 0 s after the start; MiB): MemTotal 4096, MemFree 0, MemAvailable 1464; anonymous 0, page cache 0 (dirty 0), shmem 0, mlocked 0, unevictable 0; the kernel's: unreclaimable slab 0, reclaimable slab 0, kernel stacks 0, page tables 0, vmalloc 0, per-CPU 0; swap 0 of 0 used (swap cache 0); zram0: 8795 MiB of pages in 2104 MiB of RAM (compressed 1994, most 3783 MiB; same pages 341), backing_dev /data/vendor/swap/zram; dma-buf heap pools 58 MiB; min_free_kbytes 13718, watermark_scale_factor 48, swappiness 60, the zones' high watermarks 125 MiB; processes by anonymous memory (0 s after the start; MiB): android.youtube x2 123 (swap 811, shmem 4), ndroid.systemui 347 (swap 241, shmem 19), system_server 327 (swap 224, shmem 32), droid.launcher3 189 (swap 174, shmem 5), app.lawnchair 56 (swap 287, shmem 24), main x6 75 (swap 241, shmem 5), ocessService0:0 x4 111 (swap 149, shmem 6), ileged_process0 x2 55 (swap 187, shmem 4), gle.android.gms 118 (swap 118, shmem 5),
+[163382.278] xnuhost I memory: the guest's RAM: 256 MiB held to the end, 0 MiB of it locked; the exit gives all of it back to the host
+[163382.278] xnuhost I exit 4

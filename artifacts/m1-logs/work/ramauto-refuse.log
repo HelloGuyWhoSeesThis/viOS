@@ -1,0 +1,1 @@
+xnuhost: ram=auto: this host has 4096 MiB, 3584 MiB of it available; 90% of it, all but 1536 MiB, or what fits beside the session's needs (957 MiB), is less than the guest's 1 GiB: give --ram SIZE

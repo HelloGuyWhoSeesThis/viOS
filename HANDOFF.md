@@ -190,12 +190,14 @@ bring-up; not decided).
 
 ## 9. Next Concrete Steps
 1. ~~**A7 on-device**~~ **DONE (2026-12-23, phone free):** verified on V2440 — install `versionCode=7`, Start→auto-probe, Touch on→`streaming event4`, physical taps→live `last seq=… s0=x,y` (log ring clean), Touch off→`stopping event4 (70 frames, 478 events)`, Stop→`code 0` no orphan. Evidence in `artifacts/a7-evidence.md` + `artifacts/a7-shot-live.png`. (Note: after the layout gained the touch row, button y-coordinates shift on start; re-dump uiautomator before tapping.)
-2. **Tracker:** A5/A6 update **posted** (id 129). A7 update drafted → show user, post after their yes (prefs `updates: ask`). No image/video upload without explicit file + caption yes.
-3. **Phase 2a:** before any DRM/KMS framebuffer client or modeset/page-flip write on `/dev/dri/card0`, analyze the safety-rule risk (KMS state) and get explicit user yes.
-4. **Phase 2b:** map `vivo_ts` (`event4`) evdev events to IOHID format for XNU (read-only event read first — A7 touch stream is a precursor).
-5. **GPU bridge:** decide vendor GLES bridge vs. attempt Panfrost kmod for 5.15.197 (module loading via KazeSU is a persistence/risk item — ask first).
-6. Begin `xnuhost` integration using OneiOS `xh-core` + `xnuloader` crates (MIT, importable as git deps).
-7. Keep tracker text updates current (prefs: `updates: ask`, `posts: ask`; A5/A6 update posted as id 129; A7 update drafted, pending user approval; no image/video upload without explicit file + caption yes).
+2. ~~**M1 gate**~~ **DONE (2026-12-24, root run on phone):** `xnuhost-gate-phone.sh` → 5 of 6 sub-boots pass. Gate criteria met: `TESTKERNEL: all passed` (boots 1 and 2b), `perf:` lines, no `kernel_panic`; `vm.max_map_count raised from 65530 to 1048576` clears the Dec 13 unprivileged error. Boot 5 (trim) fails on a documented upstream heuristic mismatch (guest task's 28 KiB PTE < 64 KiB trim floor; plan §M1, fork commits `fd41049`/`4e84f12`) — not an MT6835 failure. Evidence in `artifacts/m1-evidence.md` + `artifacts/m1-logs/`; on-phone artifacts SHA256-verified against CI's `SHA256SUMS`.
+3. **M4:** assemble the image set in WSL2 Ubuntu (~60 GB free needed; WSL2 present — `Ubuntu 2`, kernel `6.18.58.1-microsoft-standard-WSL2`), then real boot.
+4. **Tracker:** A5/A6 update posted (id 129); A7 update posted (id 131); M1 update drafted → show user, post after their yes (prefs `updates: ask`). No image/video upload without explicit file + caption yes.
+5. **Phase 2a:** before any DRM/KMS framebuffer client or modeset/page-flip write on `/dev/dri/card0`, analyze the safety-rule risk (KMS state) and get explicit user yes.
+6. **Phase 2b:** map `vivo_ts` (`event4`) evdev events to IOHID format for XNU (read-only event read first — A7 touch stream is a precursor).
+7. **GPU bridge:** decide vendor GLES bridge vs. attempt Panfrost kmod for 5.15.197 (module loading via KazeSU is a persistence/risk item — ask first).
+8. ~~Begin `xnuhost` integration~~ DONE — `xnuhost` built via CI (`build-xnuhost-v2440.yml`) and runs the hosted testkernel on-device (M1, item 2); M4 continues the integration with the real image set.
+9. Keep tracker text updates current (prefs: `updates: ask`, `posts: ask`).
 
 ---
 
