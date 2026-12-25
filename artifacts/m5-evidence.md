@@ -17,6 +17,8 @@ icons, on the phone:
 - Visible Home Screen → ✓ (after unlocking, the user reported the Home Screen with icons
   present; background still pure black — user-reported visual, 2026-12-25 ~11:50 UTC)
 - Touch → ✓ (unlock swipe worked; the user then attempted to open an app)
+- On-screen keyboard → ✓ (user-reported: typing on the iOS on-screen keyboard worked, with a
+  lot of input delay — consistent with the ~3 fps `gpu=2d` UI; reported 2026-12-25)
 - Clean return to Origin → **not attempted** (the session is still live on the phone; the
   return will be done only with the user's explicit confirmation)
 
