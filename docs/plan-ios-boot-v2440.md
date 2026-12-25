@@ -193,10 +193,21 @@ on V2440 into `/data/local/tmp/oneios` (runtime `0.0.0-dev`; image imported as a
 Staged runtime + image in `/data/local/tmp`/the app's stage dir, `session-mode=hosted`,
 `gpu=2d`. Watch `phone log --follow --markers`.
 
-Status (2026-12-25): **not started; staged and ready.** `/data/local/tmp/oneios` holds runtime
-`0.0.0-dev` and image `27.2.1 / 24B156` with `image-check` passing and `ready 1`; no session has
-been opened yet. Next: `oneios-tool phone switch` with `session-mode=hosted`, `gpu=2d`, then
-`phone log --follow --markers`.
+Status (2026-12-25): **IN PROGRESS — boot reached the lock screen.** `oneios-tool phone switch`
+was run at 11:28:50 UTC: `@@OK switch`, xnuhost (pid 18308/18310, `--set session-mode=hosted`)
+is up, `@@RESULT session open running` / `outcome none`, guest Data store created under
+`/data/local/tmp/oneios` (32 GiB sparse `data.img`, 2.3 GiB used), guest user-space active
+(`SpringBoard[34]`, `PosterBoard`, `backboardd`, `runningboardd`, `iconservicesagent`, widgets),
+`oneios-audio`/`oneios-camera` daemons up. The user saw the Apple logo, then the lock screen
+(date, clock, "swipe up to open"); a screen off/on cycle re-rendered the clock. Known issue:
+AMFI kills `sapd-ios` (`dynamic-codesigning disallowed on non-platform process`) — boot
+continues. Evidence: `artifacts/m5-evidence.md` + `artifacts/m5-logs/` (incl. `SHA256SUMS`).
+Home Screen with icons confirmed on screen by the user after unlocking (2026-12-25, ~11:50 UTC) —
+"visible Home Screen" and "touch" gates met. Observed: background is pure black and UI is very
+slow (~"3 fps" user-reported) — consistent with the `gpu=2d` CPU-compositing fallback with no
+KVM/Mali 3D path yet; both are M6 items (GPU record + wallpaper layer). Remaining open gate:
+clean return to Origin (`phone return`, user confirmation required first). Evidence:
+`artifacts/m5-evidence.md` + `artifacts/m5-logs/` (incl. `SHA256SUMS`).
 
 Gate, in this order: boot markers → first frame → visible Home Screen → touch → clean
 return to Android. Anything short of that is not "iOS boots".

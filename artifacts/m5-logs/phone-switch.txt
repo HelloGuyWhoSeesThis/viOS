@@ -1,0 +1,72 @@
+=== pre-status 2026-12-25T11:28:38Z ===
+@@RESULT stage present
+@@RESULT runtime 0.0.0-dev 1 bin/xnuhost 1 0
+@@RESULT image 1 27.2.1 24B156 18559366282
+@@RESULT kernel runtime xnu-12377.121.6-ios-27.2.1-24B156-529782de4370 xnu-12377.121.6
+@@RESULT kernel image unknown 492ff8463a48bf7a00cec461caace54dfca0b6fc640c7c13699628edb15ed180 0
+@@RESULT kb none 0
+@@RESULT rtkb 24A446 349c4692a6a85df0d396681f28d2d48dc04b95c6d60df0f94d84501e3d0c57e3
+@@RESULT rtkb 24B156 f6f31ac427bed2cdcf1353a6d84e3c2897354a86b2cc708f0e330a99be9a5939
+@@RESULT session none never
+@@RESULT outcome none
+@@STEP Checking staged runtime files…
+@@STEP Checking staged runtime list…
+@@STEP Checking staged iOS image…
+@@STEP Checking staged iOS image list…
+@@STEP Checking root tools (busybox, resetprop)…
+@@STEP Checking One UI state and active sessions…
+@@STEP Checking volume keys, battery and free space…
+@@RESULT ready 1
+@@OK status
+=== switch start 2026-12-25T11:28:50Z ===
+switch rc=0 (0=ok, 124=timeout)
+image: manifest.json and the 59 files it lists agree
+@@STEP Checking staged runtime files…
+@@STEP Verifying runtime file hashes…
+@@STEP Checking staged iOS image…
+@@STEP Verifying iOS image hashes…
+@@STEP Checking root tools (busybox, resetprop)…
+@@STEP Checking One UI state and active sessions…
+@@STEP Checking volume keys, battery and free space…
+@@OK switch
+switch started (versionCode 1); One UI stops in about 40 s. Watch: oneios-tool phone log --follow --markers
+=== post-status 2026-12-25T11:29:04Z ===
+@@RESULT stage present
+@@RESULT runtime 0.0.0-dev 1 bin/xnuhost 1 0
+@@RESULT image 1 27.2.1 24B156 18559366282
+@@RESULT kernel runtime xnu-12377.121.6-ios-27.2.1-24B156-529782de4370 xnu-12377.121.6
+@@RESULT kernel image unknown 492ff8463a48bf7a00cec461caace54dfca0b6fc640c7c13699628edb15ed180 0
+@@RESULT kb none 0
+@@RESULT rtkb 24A446 349c4692a6a85df0d396681f28d2d48dc04b95c6d60df0f94d84501e3d0c57e3
+@@RESULT rtkb 24B156 f6f31ac427bed2cdcf1353a6d84e3c2897354a86b2cc708f0e330a99be9a5939
+@@RESULT session none never
+@@RESULT outcome none
+@@STEP Checking staged runtime files…
+@@STEP Checking staged runtime list…
+@@STEP Checking staged iOS image…
+@@STEP Checking staged iOS image list…
+@@STEP Checking root tools (busybox, resetprop)…
+@@STEP Checking One UI state and active sessions…
+@@STEP Checking volume keys, battery and free space…
+@@RESULT ready 1
+@@OK status
+=== phone log (one-shot) 2026-12-25T11:29:16Z ===
+=== progress + data dir + procs 2026-12-25T11:29:17Z ===
+/dev/block/dm-65 231786464 183537284  47712312  80% /storage/emulated/0/Android/obb
+---
+total 6
+drwx------ 2 root root 3452 2026-12-25 13:29 .
+drwx------ 9 root root 3452 2026-12-25 13:29 ..
+---
+root         15176     1 11 13:29:02 ?    00:00:01 sh /data/local/tmp/oneios/oneios_switch.sh
+root         18015 15176 5 13:29:15 ?     00:00:00 sh /data/local/tmp/oneios/oneios_switch.sh --watch
+root         18019 15176 3 13:29:15 ?     00:00:00 sh /data/local/tmp/oneios/oneios_switch.sh --keys /dev/input/event0 15176.1798198156
+root         18020 15176 3 13:29:15 ?     00:00:00 sh /data/local/tmp/oneios/oneios_switch.sh --keys /dev/input/event1 15176.1798198156
+root         18022 15176 6 13:29:15 ?     00:00:00 sh /data/local/tmp/oneios/oneios_switch.sh --keys /dev/input/event2 15176.1798198156
+root         18025 15176 12 13:29:15 ?    00:00:00 sh /data/local/tmp/oneios/oneios_switch.sh --keys-poll 15176.1798198156 /dev/input/event0 /dev/input/event1 /dev/input/event2
+root         18050 18020 0 13:29:15 ?     00:00:00 sh /data/local/tmp/oneios/oneios_switch.sh --keys /dev/input/event1 15176.1798198156
+root         18051 18025 6 13:29:15 ?     00:00:00 sh /data/local/tmp/oneios/oneios_switch.sh --keys-poll 15176.1798198156 /dev/input/event0 /dev/input/event1 /dev/input/event2
+root         18056 18022 0 13:29:15 ?     00:00:00 sh /data/local/tmp/oneios/oneios_switch.sh --keys /dev/input/event2 15176.1798198156
+root         18059 18019 0 13:29:15 ?     00:00:00 sh /data/local/tmp/oneios/oneios_switch.sh --keys /dev/input/event0 15176.1798198156
+---
+=== done 2026-12-25T11:29:17Z ===

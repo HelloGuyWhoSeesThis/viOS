@@ -1,0 +1,10 @@
+[197147.033] xnuhost I xnuhost: session ABI 1, mode takeover, pid 18308
+[197157.838] xnuhost I cpu0: entering the kernel at 0x2003e23488
+[197157.867] guest     Darwin Kernel Version 25.5.0: Thu Dec 24 20:54:01 EET 2026; hamza:ios-obj/DEVELOPMENT_ARM64_BCM2837
+[197166.856] guest     BSD root: disk6s1, major 1, minor 8
+[197246.574] guest     load_init_program: attempting to load /usr/appleinternal/sbin/launchd.development
+[197247.022] guest     com.apple.xpc.launchd|2026-12-25 11:31:00.428557 <Notice>: boot-mode set by sysctl: main
+[197284.700] guest     oneios-top: init_featureflags[20] cpu -1%, 15826 traps 1065583 us: vm_fault 2217 (184427 us), fills 2146, own unmaps 187; calls -14 125 x16 -15 31 x21 -12 22 x29 -47 16 x32 73 9 x24 38 5 x2; vm_protect 131 (shared region 117, unnests 11, last prot 0x1 frooneios-top: SpringBoard[34] cpu -1%, 2645 traps 974776 us: vm_fault 2215 (953278 us), fills 2456, own unmaps 128; calls -14 125 x16 -15 31 x11 -47 26 x91 -12 22 x17 73 8 x13 -24 7 x16; vm_protect 135 (shared region 117, unnests 12, last prot 0x1 from pc 0o
+[197304.708] guest     oneios-cpu: 10 s: logd_helper[107] 116%, locationd[73] 10%, thermalmonitord[63] 9%, SpringBoard[34] 8%, identityservicesd[60] 8%, kernel_task[0] 8%, logd[32] 7%, backboardd[67] 7% (all 341%)
+[197350.070] xnuhost I guest ready: first frame (it has content)
+phone log: stopped after 5927 lines

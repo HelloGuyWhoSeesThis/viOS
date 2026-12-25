@@ -1,0 +1,42 @@
+=== log follow 10 min 2026-12-25T11:35:31Z ===
+log rc=124 (124=timeout expected)
+=== status 2026-12-25T11:45:31Z ===
+@@RESULT stage present
+@@RESULT runtime 0.0.0-dev 1 bin/xnuhost 1 0
+@@RESULT image 1 27.2.1 24B156 18559366282
+@@RESULT kernel runtime xnu-12377.121.6-ios-27.2.1-24B156-529782de4370 xnu-12377.121.6
+@@RESULT kernel image unknown 492ff8463a48bf7a00cec461caace54dfca0b6fc640c7c13699628edb15ed180 0
+@@RESULT kb none 0
+@@RESULT rtkb 24A446 349c4692a6a85df0d396681f28d2d48dc04b95c6d60df0f94d84501e3d0c57e3
+@@RESULT rtkb 24B156 f6f31ac427bed2cdcf1353a6d84e3c2897354a86b2cc708f0e330a99be9a5939
+@@RESULT session open running
+@@RESULT outcome none
+@@STEP Checking staged runtime files…
+@@STEP Checking staged runtime list…
+@@STEP Checking staged iOS image…
+@@STEP Checking staged iOS image list…
+@@STEP Checking root tools (busybox, resetprop)…
+@@STEP Checking One UI state and active sessions…
+@@RESULT ready 0 One UI's framework is not running (another session, or a return in progress): restart the phone first
+@@OK status
+=== xnuhost log tail ===
+host I perf:   kernel: interrupt  n    32576  mean  185.82  p50   65.53  p90  262.14  p99  1572.86  max  393315.8 us
+[198141.420] xnuhost I perf:   order: unmap       n     2994  mean  339.78  p50   81.92  p90  131.07  p99  2621.44  max  241107.7 us
+[198141.420] xnuhost I perf:   order: clone       n      400  mean  407.53  p50  262.14  p90  327.68  p99  6291.45  max   50430.2 us
+[198141.420] xnuhost I perf:   maps by release    n   403466  mean  128.03  p50   98.30  p90  229.38  p99   786.43  max   82748.3 us
+[198141.420] xnuhost I perf:   kick               n    24821  mean  148.08  p50   49.15  p90   98.30  p99  3145.73  max  162211.4 us
+[198141.420] xnuhost I perf: qos: the iOS threads' turns, % of each vCPU's wall time (realtime/UI/default/background): cpu0 E 0/21/34/2, cpu1 E 0/26/32/2, cpu2 E 0/28/29/2, cpu3 E 0/26/32/1, cpu4 E 0/27/30/1, cpu5 E 0/28/31/2, cpu6 P 0/13/37/2, cpu7 P 0/13/40/2
+[198141.420] xnuhost I perf: cpu0: 32% of a core; of its wall time 43% kernel, 57% an iOS thread's turn, 0% idle; 2851 traps/s; last on host CPU 0; waited for a host CPU 39% (runnable, not running); trap counts: syscall 39239, fault 42930, interrupt 3530, other 0
+[198141.420] xnuhost I perf: cpu1: 32% of a core; of its wall time 41% kernel, 59% an iOS thread's turn, 0% idle; 3046 traps/s; last on host CPU 1; waited for a host CPU 36% (runnable, not running); trap counts: syscall 38835, fault 49495, interrupt 3244, other 0
+[198141.420] xnuhost I perf: cpu2: 31% of a core; of its wall time 41% kernel, 59% an iOS thread's turn, 0% idle; 2835 traps/s; last on host CPU 2; waited for a host CPU 35% (runnable, not running); trap counts: syscall 38073, fault 43951, interrupt 3204, other 0
+[198141.420] xnuhost I perf: cpu3: 31% of a core; of its wall time 40% kernel, 60% an iOS thread's turn, 0% idle; 2854 traps/s; last on host CPU 3; waited for a host CPU 35% (runnable, not running); trap counts: syscall 38159, fault 44353, interrupt 3289, other 0
+[198141.420] xnuhost I perf: cpu4: 32% of a core; of its wall time 41% kernel, 59% an iOS thread's turn, 0% idle; 2952 traps/s; last on host CPU 4; waited for a host CPU 34% (runnable, not running); trap counts: syscall 37801, fault 47742, interrupt 3197, other 0
+[198141.421] xnuhost I perf: cpu5: 32% of a core; of its wall time 40% kernel, 60% an iOS thread's turn, 0% idle; 2978 traps/s; last on host CPU 5; waited for a host CPU 35% (runnable, not running); trap counts: syscall 40629, fault 45507, interrupt 3386, other 0
+[198141.421] xnuhost I perf: cpu6: 31% of a core; of its wall time 47% kernel, 53% an iOS thread's turn, 0% idle; 5418 traps/s; last on host CPU 6; waited for a host CPU 44% (runnable, not running); trap counts: syscall 89203, fault 67298, interrupt 6386, other 0
+[198141.421] xnuhost I perf: cpu7: 31% of a core; of its wall time 45% kernel, 55% an iOS thread's turn, 0% idle; 5528 traps/s; last on host CPU 7; waited for a host CPU 46% (runnable, not running); trap counts: syscall 90868, fault 68975, interrupt 6340, other 0
+[198141.565] guest     oneios-cpu: 10 s: iconservicesagent[186] 215%, linkd[149] 77%, SpringBoard[34] 45%, momentsd[624] 35%, PosterBoard[230] 33%, ReportCrashService[645] 25%, ReportCrashService[587] 18%, runningboardd[33] 18% (all 800%)
+[198141.565] guest     oneios-cpu-sys: 10 s: iconservicesagent[186] 29%, linkd[149] 15%, SpringBoard[34] 15%, momentsd[624] 1%, PosterBoard[230] 16%, ReportCrashService[645] 10%, ReportCrashService[587] 3%, runningboardd[33] 4% (kernel time of the same processes)
+[198141.565] guest     oneios-disk: 10 s: data +594 requests (0 timed out) 11024 KiB, device 132 ms (max 22344 us), flushes 18 (95 ms), gate 1 ms (max 1780 us)
+[198141.565] guest     oneios-disk: 10 s: os +203 requests (0 timed out) 1488 KiB, device 63 ms (max 13224 us), flushes 0 (0 ms), gate 0 ms (max 0 us)
+[198141.565] guest     oneios-disk: 10 s: systemos +2834 requests (0 timed out) 14428 KiB, device 309 ms (max 9791 us), flushes 0 (0 ms), gate 37 ms (max 7841 us)
+=== done 2026-12-25T11:45:56Z ===

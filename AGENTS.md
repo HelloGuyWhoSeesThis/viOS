@@ -1,5 +1,10 @@
 ﻿# AGENTS.md — ViOS (vivo V50 Lite 5G / Dimensity 6300)
 
+## UI naming (user rule, 2026-12-25)
+The phone runs **Origin OS** (vivo's "Origin" UI). Do **not** call it "One UI" (that is Samsung's).
+When referring to the host Android UI, say "Origin". (OneiOS tooling logs use "One UI" as a generic
+term for the host framework — quote those logs as-is, but use "Origin" in our own wording.)
+
 ## Safety Rule (highest priority — user rule, 2026-12-12; clarified 2026-12-18)
 **If anything has a chance of bricking the phone or losing data (files deleted, overwritten or lost on storage), stop immediately.**
 - "Chance" is enough to stop, not just "likely." Stop immediately, ask the user, and wait for an explicit yes when any risk exists.

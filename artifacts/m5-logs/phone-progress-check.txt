@@ -1,0 +1,72 @@
+=== date / uptime ===
+Fri Dec 25 13:46:32 EET 2026
+ 13:46:32 up 5 days,  7:43,  0 users,  load average: 24.66, 23.20, 20.44
+24.66 23.20 20.43 12/3629 4351
+=== session markers ===
+@@RESULT stage present
+@@RESULT runtime 0.0.0-dev 1 bin/xnuhost 1 0
+@@RESULT image 1 27.2.1 24B156 18559366282
+@@RESULT kernel runtime xnu-12377.121.6-ios-27.2.1-24B156-529782de4370 xnu-12377.121.6
+@@RESULT kernel image unknown 492ff8463a48bf7a00cec461caace54dfca0b6fc640c7c13699628edb15ed180 0
+@@RESULT kb none 0
+@@RESULT rtkb 24A446 349c4692a6a85df0d396681f28d2d48dc04b95c6d60df0f94d84501e3d0c57e3
+@@RESULT rtkb 24B156 f6f31ac427bed2cdcf1353a6d84e3c2897354a86b2cc708f0e330a99be9a5939
+@@RESULT session open running
+@@RESULT outcome none
+@@STEP Checking staged runtime files…
+@@STEP Checking staged runtime list…
+@@STEP Checking staged iOS image…
+@@STEP Checking staged iOS image list…
+@@STEP Checking root tools (busybox, resetprop)…
+@@STEP Checking One UI state and active sessions…
+@@RESULT ready 0 One UI's framework is not running (another session, or a return in progress): restart the phone first
+@@OK status
+=== xnuhost process ===
+root           320 18310 0 13:34:24 ?     00:00:01 [xnuhost-tasks]
+root           330 18310 0 13:34:24 ?     00:00:01 [xnuhost-tasks]
+root           696 18310 0 13:34:26 ?     00:00:00 [xnuhost-tasks]
+root           809 18310 1 13:34:27 ?     00:00:05 [xnuhost-tasks]
+root          1122 18310 1 13:34:30 ?     00:00:03 [xnuhost-tasks]
+=== xnuhost.log: last 25 lines ===
+[198201.570] xnuhost I perf: cpu1: 33% of a core; of its wall time 37% kernel, 63% an iOS thread's turn, 0% idle; 3260 traps/s; last on host CPU 1; waited for a host CPU 35% (runnable, not running); trap counts: syscall 38999, fault 55560, interrupt 3500, other 0
+[198201.570] xnuhost I perf: cpu2: 34% of a core; of its wall time 36% kernel, 64% an iOS thread's turn, 0% idle; 3184 traps/s; last on host CPU 2; waited for a host CPU 36% (runnable, not running); trap counts: syscall 37076, fault 55162, interrupt 3536, other 0
+[198201.570] xnuhost I perf: cpu3: 33% of a core; of its wall time 37% kernel, 63% an iOS thread's turn, 0% idle; 3198 traps/s; last on host CPU 3; waited for a host CPU 34% (runnable, not running); trap counts: syscall 38003, fault 54770, interrupt 3412, other 0
+[198201.570] xnuhost I perf: cpu4: 33% of a core; of its wall time 36% kernel, 64% an iOS thread's turn, 0% idle; 3165 traps/s; last on host CPU 4; waited for a host CPU 35% (runnable, not running); trap counts: syscall 36035, fault 55610, interrupt 3559, other 0
+[198201.570] xnuhost I perf: cpu5: 33% of a core; of its wall time 36% kernel, 64% an iOS thread's turn, 0% idle; 3270 traps/s; last on host CPU 5; waited for a host CPU 33% (runnable, not running); trap counts: syscall 38814, fault 56064, interrupt 3467, other 0
+[198201.571] xnuhost I perf: cpu6: 30% of a core; of its wall time 38% kernel, 62% an iOS thread's turn, 0% idle; 6124 traps/s; last on host CPU 6; waited for a host CPU 34% (runnable, not running); trap counts: syscall 73365, fault 104432, interrupt 6394, other 0
+[198201.571] xnuhost I perf: cpu7: 31% of a core; of its wall time 38% kernel, 62% an iOS thread's turn, 0% idle; 6191 traps/s; last on host CPU 7; waited for a host CPU 37% (runnable, not running); trap counts: syscall 76692, fault 102808, interrupt 6720, other 0
+[198201.605] guest     oneios-cpu: 10 s: linkd[149] 92%, iconservicesagent[186] 52%, MercuryPosterExtensi[706] 48%, momentsd[624] 31%, PosterBoard[230] 31%, runningboardd[33] 30%, WeatherPoster[704] 27%, backboardd[67] 25% (all 800%)
+[198201.605] guest     oneios-cpu-sys: 10 s: linkd[149] 30%, iconservicesagent[186] 9%, MercuryPosterExtensi[706] 5%, momentsd[624] 1%, PosterBoard[230] 10%, runningboardd[33] 7%, WeatherPoster[704] 4%, backboardd[67] 4% (kernel time of the same processes)
+[198201.606] guest     oneios-disk: 10 s: data +1035 requests (0 timed out) 52768 KiB, device 263 ms (max 36346 us), flushes 30 (147 ms), gate 172 ms (max 34092 us)
+[198201.606] guest     oneios-disk: 10 s: os +479 requests (0 timed out) 4528 KiB, device 181 ms (max 10666 us), flushes 0 (0 ms), gate 6 ms (max 2200 us)
+[198201.606] guest     oneios-disk: 10 s: systemos +861 requests (0 timed out) 4808 KiB, device 67 ms (max 4122 us), flushes 0 (0 ms), gate 5 ms (max 5761 us)
+[198203.663] xnuhost I thermal: 30 s: host CPU 753% of 800 (sys 358%, user 379%, irq 16%), swap in 5 out 29 KiB/s, xnuhost 262%; battery 29.2 C, Charging 96 mA; case -, SoC 49.2 C (soc_max)
+[198203.664] xnuhost I thermal: 30 s clocks: policy0 (cpu0-5) busy 94%, mean 1999 of 2000 MHz, at the top 100%, under half 0%; policy6 (cpu6-7) busy 96%, mean 2391 of 2400 MHz, at the top 99%, under half 0%
+[198204.696] guest     AMFI: '/private/var/oneios/sapd/sapd-ios' has no CMS blob?
+[198204.696] guest     AMFI: '/private/var/oneios/sapd/sapd-ios': Unrecoverable CT signature issue, bailing out.
+[198204.697] guest     AMFI: code signature validation failed.
+[198204.697] guest     AMFI: When validating /private/var/oneios/sapd/sapd-ios:
+[198204.697] guest       dynamic-codesigning disallowed on non-platform process
+[198204.697] guest     mac_vnode_check_signature: /private/var/oneios/sapd/sapd-ios: code signature validation failed fatally: When validating /private/var/oneios/sapd/sapd-ios:
+[198204.697] guest       dynamic-codesigning disallowed on non-platform processvalidation of code signature failed through MACF policy: 1
+[198204.697] guest     check_signature[pid: 732]: error = 1
+[198204.697] guest     proc 732: load code signature error 4 for file "sapd-ios"
+[198204.704] guest     AMFI: hook..execve() killing oneios-init (pid 732): dyld signature cannot be verified. You either have a corrupt system image or are trying to run an unsigned application outside of a supported development configuration.
+[198204.704] guest     oneios-mac-exec: sapd-ios: policy AMFI refused the credential update (error 1)
+=== xnuhost.log: last modified + size + new lines in last 60s ===
+1045011 2026-12-25 13:46:58.651225564 +0200
+1046139 2026-12-25 13:47:02.783225564 +0200
+=== guest data / session dir ===
+total 1045
+drwx------ 3 root root    3452 2026-12-25 13:32 .
+drwx------ 9 root root    3452 2026-12-25 13:29 ..
+srwx------ 1 root root       0 2026-12-25 13:29 display.sock
+-rw-r--r-- 1 root root       0 2026-12-25 13:29 ioslog.log
+-rw------- 1 root root       6 2026-12-25 13:32 ready
+drwx------ 2 root root    3452 2026-12-25 13:29 tmp
+-rw------- 1 root root      34 2026-12-25 13:29 wifi.state
+-rw------- 1 root root 1046139 2026-12-25 13:47 xnuhost.log
+-rw------- 1 root root       6 2026-12-25 13:29 xnuhost.pid
+---
+2.2G	/data/local/tmp/oneios/data/data.img
+=== done 2026-12-25T11:47:04Z ===
