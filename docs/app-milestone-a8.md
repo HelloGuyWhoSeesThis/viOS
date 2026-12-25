@@ -99,9 +99,41 @@ covers phone-native return without the app.
   `lib/arm64-v8a/libviosd.so` 627,552 bytes) and installed in place -> `Success`,
   `versionCode=9`, `versionName=0.6.1-a8`, `pidof com.vios.launcher` rc=1 (not launched).
 
-## Not yet verified on-device
+## On-device verification (2026-12-25, KazeSU root active)
 
-- `ios.status` / `ios.start` / `ios.stop` through the app: requires KazeSU root re-applied
-  (per-boot) and a user tap on Start iOS / Return to Origin, or the Session status button.
-- The in-place return not finishing within the host's 180 s window (M5 follow-up): the
-  app's `ios.stop` asks for the same return; the script's fail-safe restart covers it.
+- **First attempt failed in the app:** `ios.start` was sent with no `arg`; `viosd` then
+  looked up the OneOS app's versionCode (`dumpsys package com.fahadali.oneos`) and found
+  none - `com.fahadali.oneos` is not installed on this phone (the stage was laid down
+  manually for M5), so the reply was `com.fahadali.oneos is not installed, so there is no
+  versionCode for the switch (pass arg=<versionCode>)`. The error was also invisible on
+  the phone because the A5/A6 layout squeezed `log_scroll` to zero height once the probe
+  inventory filled the screen.
+- **Fix (`0.6.2-a8`, versionCode 10):** the Start iOS button sends
+  `ios.start` with `arg = BuildConfig.VERSION_CODE` (the launcher's own versionCode; the
+  switch only records it in `switch.log` and `ONEIOS_APP_VERSION_CODE`).
+  Verified end-to-end on the phone: Start daemon (KazeSU, `uid=0 context=u:r:ksu:s0`,
+  probe OK) -> Start iOS -> `viosd` ran `oneios_root.sh switch 10 1` -> `@@OK switch` ->
+  switch log `epoch 1798201226 versionCode 10` -> xnuhost pid 29311 -> `session/ready` at
+  15:22 -> app screenshot showed the Apple logo, then the iOS lock screen ("Fri Dec 25",
+  battery 69%). Evidence: `artifacts/a8-evidence/ios-boot-apple-logo.png`,
+  `artifacts/a8-evidence/ios-lock-screen-app.png`.
+- **Return:** `oneios_root.sh return` -> `@@OK return started` -> Gate A passed, Gate B
+  stalled at "One UI's audioserver did not register" -> fail-safe warm reboot back to
+  Origin (same as M5's in-place return follow-up). Root is per-boot, so after a fail-safe
+  reboot KazeSU must be re-applied before the next app-driven start.
+- **Layout fix (`0.6.3-a8`, versionCode 11, installed after the return, not yet
+  re-checked on screen because the phone was locked):** root is now a `ScrollView`
+  (`fillViewport`), `log_scroll` has a fixed `240dp` height, so the whole page scrolls
+  and the log stays visible with the inventory expanded.
+- `0.6.3-a8` APK: 2,775,832 bytes, `sha256
+  67354c73c5b84f4a537ade6ef95c042be8819767b9bd6e3384f53ed31ee42d38`; `adb install -r` ->
+  `Success` (versionCode=11, versionName=0.6.3-a8).
+
+## Notes / follow-ups
+
+- The in-place return not finishing within its window (M5 follow-up) also applies to
+  `ios.stop`: the fail-safe reboot covers it; the app's Return button is Origin-side only
+  (from inside iOS use the Volume Up + Volume Down 3 s chord).
+- After any fail-safe reboot, KazeSU root is down until re-applied; the app falls back to
+  the unprivileged daemon (`ios.*` then fails with a clear message once the layout fix
+  makes the log visible).

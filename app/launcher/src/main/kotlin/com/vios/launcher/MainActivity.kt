@@ -169,7 +169,12 @@ class MainActivity : Activity() {
         touchOffButton.setOnClickListener { sendCommand("touch.off") }
         // A8: the app drives the OneiOS session through viosd (oneios_root.sh verbs).
         iosStatusButton.setOnClickListener { sendCommand("ios.status") }
-        iosStartButton.setOnClickListener { sendCommand("ios.start") }
+        // The switch records an app versionCode (switch.log, ONEIOS_APP_VERSION_CODE). The
+        // OneOS app (com.fahadali.oneos) is not installed on this phone, so pass the ViOS
+        // launcher's own versionCode explicitly instead of letting viosd look it up.
+        iosStartButton.setOnClickListener {
+            sendCommand("ios.start", BuildConfig.VERSION_CODE.toString())
+        }
         iosStopButton.setOnClickListener { sendCommand("ios.stop") }
         clearButton.setOnClickListener {
             synchronized(logLock) { logLines.clear() }
