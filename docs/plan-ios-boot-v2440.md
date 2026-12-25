@@ -388,6 +388,9 @@ kernel module load still needs explicit owner approval first.
   `phone status/switch/return` - and parses its `@@` lines (`@@REFUSED`/`@@OK switch`,
   `switch.log` epoch fallback, `@@OK return nothing|started`). Local build (WSL cargo +
   NDK 28.2 + Gradle with the project keystore); APK installed in place without launching
-  the session. On-device test pending KazeSU root re-apply. See `docs/app-milestone-a8.md`.
+  the session. On-device test pending KazeSU root re-apply. Returning from inside iOS is
+  the built-in Volume Up + Volume Down 3 s chord (switch watcher's `getevent` reader ->
+  `session/return.request` -> `oneios_return.sh`), not the app's Origin-side button. See
+  `docs/app-milestone-a8.md`.
 - KazeSU allowlist now has a persistent `com.vios.launcher` entry granted through the
   manager UI; root itself is still temporary per boot.

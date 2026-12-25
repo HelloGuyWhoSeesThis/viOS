@@ -1,6 +1,6 @@
 # App milestone A8 - app-driven iOS session (protocol 7)
 
-Launcher `0.6.0-a8` (versionCode 8), daemon `viosd 0.5.0` (protocol 7). The ViOS app itself
+Launcher `0.6.1-a8` (versionCode 9; `0.6.0-a8` = versionCode 8 plus the chord hint), daemon `viosd 0.5.0` (protocol 7). The ViOS app itself
 starts, inspects and returns the hosted iOS session on the phone - no host `oneios-tool`
 needed. Built, installed **without** launching the session (install-only, as requested);
 on-device start/stop verification waits for KazeSU root to be re-applied (root is per-boot
@@ -51,6 +51,31 @@ Reply details:
   automatic `ios.status` refresh. Everything from A7 (touch stream, probe, inventory, log)
   is unchanged; the touch stream is still read-only and never grabs.
 
+### Returning from inside iOS (Origin is stopped there)
+
+Once `ios.start` switches, Origin's framework is stopped, so the ViOS app is gone and its
+"Return to Origin" button cannot be tapped from inside iOS. That button is Origin-side only
+(abort/clean up while Origin still runs, or after a return). The way back from inside the
+iOS session is the built-in chord handled by the switch's host-side watcher
+(`oneios_switch.sh --keys` / `--keys-poll`, `runtime/scripts/oneios_switch.sh` lines
+1627-1730): **hold Volume Up + Volume Down for 3 s**. The watcher reads the keys with
+`getevent` without grabbing (poll fallback covers split key devices and grabs), writes
+`/data/local/tmp/oneios/session/return.request`, and runs `oneios_return.sh` (in place, or
+the fail-safe reboot). Other automatic paths: iOS shuts down / xnuhost exits, the guest
+never gets ready within `ONEIOS_RETURN_MAX` (600 s), a guest app or shutdown writes
+`session/return.request`, or the thermal/battery level-3 request.
+
+V2440 keys as `getevent -pl` reports them: Volume Up on `/dev/input/event0` (`mtk-kpd`),
+Volume Down on `/dev/input/event1` (`mtk-pmic-keys`), both also advertised by
+`/dev/input/event2` (headset jack) - the poll loop is what makes the cross-device hold work.
+The switch preflight refuses to start unless `getevent` sees both volume keys, so a session
+that started (M5 did) has this path armed.
+
+From the host (PC + adb, e.g. when testing): `oneios-tool phone return`, or write
+`session/return.request` in the stage. A software trigger *inside* iOS (a guest-side
+affordance writing the return request) is a possible future addition; the chord already
+covers phone-native return without the app.
+
 ## Build and install (2026-12-25, local)
 
 - Host checks (WSL Ubuntu, cargo 1.101.0): `cargo test` -> 27 lib + 3 bin tests pass, 0
@@ -66,6 +91,13 @@ Reply details:
 - Install only (no launch): `adb -s <serial> install -r launcher-debug.apk` -> `Success`;
   `versionCode=8`, `versionName=0.6.0-a8`; `pidof com.vios.launcher` rc=1 (not started);
   no session was started, phone stayed on Origin.
+- Follow-up wording fix (`0.6.1-a8`, versionCode 9): added the chord hint under the
+  session panel ("From inside iOS, Origin is stopped and this app is gone: hold Volume Up
+  + Volume Down for 3 s to return. This button only works while Origin is running.").
+  Rebuilt with Gradle (2,775,788 bytes, `sha256
+  c62455ce95d7607d71218cf9ed61f21364c08db56d2d9a0f8326bf32f8243b31`, contains
+  `lib/arm64-v8a/libviosd.so` 627,552 bytes) and installed in place -> `Success`,
+  `versionCode=9`, `versionName=0.6.1-a8`, `pidof com.vios.launcher` rc=1 (not launched).
 
 ## Not yet verified on-device
 

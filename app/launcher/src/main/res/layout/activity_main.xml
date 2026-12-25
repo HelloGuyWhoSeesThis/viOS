@@ -188,6 +188,15 @@
         android:textSize="12sp"
         android:text="@string/ios_session_placeholder" />
 
+    <TextView
+        android:id="@+id/ios_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="@string/ios_stop_hint"
+        android:textColor="@color/ink_dim"
+        android:textSize="11sp" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

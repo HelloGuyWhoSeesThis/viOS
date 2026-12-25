@@ -17,5 +17,6 @@
     <string name="ios_status">Session status</string>
     <string name="ios_start">Start iOS</string>
     <string name="ios_stop">Return to Origin</string>
+    <string name="ios_stop_hint">From inside iOS, Origin is stopped and this app is gone: hold Volume Up + Volume Down for 3 s to return. This button only works while Origin is running.</string>
     <string name="ios_session_placeholder">iOS session: not checked yet (press Session status)</string>
 </resources>
