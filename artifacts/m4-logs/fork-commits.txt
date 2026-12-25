@@ -1,0 +1,8 @@
+e538fd77 image: only pass inputs/corefp to fairplay-patch when it is an extracted set
+772cf063 ios-clang: tolerate SDK attributes the host clang does not know
+66858ba4 prelink: name 24B156 Linux-built leaf 0xfffffe000ada44a8 by _panic_display_hibb
+4e84f122 Revert "debug(vios): one line a second from the trim loop (ONEIOS_TRIM_DEBUG)"
+fd41049c debug(vios): one line a second from the trim loop (ONEIOS_TRIM_DEBUG)
+bcb5d048 M2: add vivo-v50-lite-5g profile and docs
+df2d0378 M2: mirror host-device to CLI and update table size/tests
+645671bc Pack large redacted reports, enrich session telemetry and update OneOS

@@ -1,0 +1,100 @@
+[image] oneios-tool sapd-patch: verified required iOS kit files are present
+[image] SAPD: complete local kit found; the service will be enabled in the Data seed
+[image] Metal plug-in: /home/hamza/OneiOS/out/guest-24B156/NativeAdrenoMetal.bundle (given)
+[image] space: /home/hamza/OneiOS/out/image needs 2753243684 bytes and 268435456 must stay free; 964130734080 are free
+[image] [   0s] decrypt
+[image] [   0s] place
+[image] 141-10103-223.dmg.aea: decrypted image present
+[image] 141-10617-235.dmg.aea: decrypted image present
+[image] [   0s] data
+[image] reading private/var of the OS volume
+[image] [   1s] data  0 B / 1.2 GiB (0%)
+[image] [   1s] data  462.5 MiB / 1.2 GiB (38%)
+[image] [   1s] data  962.9 MiB / 1.2 GiB (79%)
+[image] [   1s] data  1.2 GiB / 1.2 GiB (100%)
+[image] copied 20954 entries
+[image] running the root tweaks (oneios-tweaks)
+[image] [   1s] tweaks
+[image] [   1s] tweaks
+[image] [   1s] place
+[image] roottweak schema 1, layout sealed, build 24B156
+[image] kept      version: iPhone OS 27.2.1 (24B156), a build the device profile lists
+[image] applied   disabled.plist: 27 jobs disabled on the Data volume (hardware 1, loops 3, replace 5, telemetry 18); root:wheel 0644 or launchd ignores it
+[image] contract  DisableAllowed: 6 disabled jobs are marked DisableAllowed = false in the jetsam properties; on a sealed root the hosted kernel shows launchd a copy with the mark renamed (0098, oneios-disable-allowed; with it off they run all the same): com.apple.OTATaskingAgent, com.apple.diagnosticextensionsd, com.apple.mobile.softwareupdated, com.apple.osanalytics.osanalyticshelper, com.apple.osanalytics.osanalyticshelper.agent, com.apple.symptomsd-diag
+[image] applied   jetsam limits: Supplemental jetsam overlay at /private/preboot/Cryptexes/Supplemental/System/Library/JetsamProperties/com.apple.jetsamproperties.cryptex.plist (root:wheel 0644): com.apple.iconservices.iconservicesagent (128/128 MB), com.apple.MapKit.SnapshotService (128/128 MB)
+[image] contract  launch policy: the kernel writes the same override before launchd starts (launch_policy.disable_jobs), for a Data volume whose file owners it cannot trust
+[image] contract  crash policy: not editable on a sealed root: launchd restarts the guest after 3 crashes in 60 s of a RecoverOnCrash job
+[image] applied   oneios-init: in /private/var/oneios/bin; services at boot: bootstat, identity, thermal
+[image] off       ssh: no dropbear in --helpers: no debug shell (helpers/README.md says how to add one)
+[image] contract  service manager: a sealed root has no launchd label for it: the kernel starts /private/var/oneios/bin/oneios-init (launch_policy.service_manager)
+[image] applied   metal plugin: NativeAdrenoMetal.bundle in /private/var/oneios/addons/Extensions; clients: WidgetRenderer_Default, *Poster*, iconservicesagent, SBRendererService; shown over /System/Library/Extensions by the kernel (addon_mounts)
+[image] applied   camera plugin: H9ISP.mediacapture in /private/var/oneios/addons/MediaCapture; shown over /System/Library/MediaCapture by the kernel (addon_mounts, hosted 0056)
+[image] contract  App cryptex: not copied: the kernel mounts the image set's app.img at /private/preboot/Cryptexes/App (app_cryptex)
+[image] contract  staged apps: 52 removable system apps stay in the OS volume; the kernel shows them in /Applications (staged_apps)
+[image] applied   preferences: awake: 1 files
+[image] applied   preferences: coreanimation: 7 files
+[image] applied   preferences: dictation: 1 files
+[image] applied   preferences: migration: 1 files
+[image] applied   preferences: setup: 3 files
+[image] off       preferences: visuals: not asked for
+[image] applied   preferences: watchdogs: 4 files
+[image] applied   data layout: made containers/Bundle, containers/Data/System, containers/Shared/SystemGroup, containers/Temp, keybags, mobile/tmp, db/uuidtext, db/diagnostics/timesync
+[image] kept      MobileGestalt cache: none in the seed; built from the device tree at the first boot
+[image] off       systembag.kb: not written: the key-store stand-in of the kernel owns the keybag (--plain-keybag writes ios-sweet's plain one)
+[image] applied   CoreLocation flags: CLAutoCohort off
+[image] kept      ExtensionKit flag: sealed root: the extension cache is Apple's and its signature holds
+[image] contract  identity: iPhone18,2 (v54ap), device class iPhone: from the device tree the booter builds (adt); nothing in the root holds it
+[image] contract  display: 1440x3120 @3x (480x1040 points) portrait, 120 Hz: the framebuffer the booter presents (display)
+[image] kept      target-type: V54: the root has its jetsam properties
+[image] contract  kernel features: 11 things the kernel does for a sealed root (kernel_features)
+[image] 
+[image] 3 items are off, not found or warnings: read them above.
+[image] root tweaks: 27 launchd jobs off, 9 owner cdhashes; off: 3
+[image] oneios-tool image fairplay-patch: /home/hamza/OneiOS/out/image/.24B156.work/build/set (materials /home/hamza/OneiOS/inputs/corefp)
+[image] oneios-tool image fairplay-patch: seed tree: /private/var/oneios/corefp staged
+[image] oneios-tool image fairplay-patch: /home/hamza/OneiOS/out/image/.24B156.work/build/set: staged 23 .so under /home/hamza/OneiOS/out/image/.24B156.work/build/overlay/userland/corefp (deps --check ok, record sha256 verified)
+[image] oneios-tool image fairplay-patch: the boot check after the next staged boot: oneios-tool corefp boot LOG
+[image] oneios-tool sapd-patch: verified required iOS kit files are present
+[image] oneios-tool sapd-patch: seed tree: /private/var/oneios staged (oneios-init service + sapd + cache + dylibs)
+[image] oneios-tool image sapd-patch: staged. When enabled, oneios-init starts sapd; see docs/sapd.md for the evidence lines.
+[image] sapd: service staged in the Data seed; stock OS launchd cache unchanged
+[image] oneios-tool sapd-patch: overlay: overlay/userland/sapd staged
+[image] [   2s] seed
+[image] {"format":"tar","root":"/private/var","entries":21074,"added":120,"changed":1}
+[image] [   3s] manifest
+[image] manifest.json: 60 files, 18559348235 bytes
+[image] [   9s] verify
+[image] [   9s] verify  0 B / 17.3 GiB (0%)
+[image] [  10s] verify  879.9 MiB / 17.3 GiB (5%)
+[image] [  10s] verify  1.7 GiB / 17.3 GiB (10%)
+[image] [  10s] verify  2.7 GiB / 17.3 GiB (15%)
+[image] [  10s] verify  3.5 GiB / 17.3 GiB (20%)  3.4 GiB/s  ETA 5s
+[image] [  11s] verify  4.4 GiB / 17.3 GiB (25%)  3.5 GiB/s  ETA 4s
+[image] [  11s] verify  5.4 GiB / 17.3 GiB (31%)  3.6 GiB/s  ETA 4s
+[image] [  11s] verify  6.3 GiB / 17.3 GiB (37%)  3.7 GiB/s  ETA 3s
+[image] [  11s] verify  7.1 GiB / 17.3 GiB (41%)  3.5 GiB/s  ETA 3s
+[image] [  12s] verify  7.8 GiB / 17.3 GiB (45%)  3.3 GiB/s  ETA 3s
+[image] [  12s] verify  8.6 GiB / 17.3 GiB (50%)  3.2 GiB/s  ETA 3s
+[image] [  12s] verify  9.3 GiB / 17.3 GiB (54%)  3.2 GiB/s  ETA 3s
+[image] [  12s] verify  10.0 GiB / 17.3 GiB (58%)  3.0 GiB/s  ETA 3s
+[image] [  13s] verify  10.8 GiB / 17.3 GiB (62%)  3.0 GiB/s  ETA 3s
+[image] [  13s] verify  11.5 GiB / 17.3 GiB (66%)  2.9 GiB/s  ETA 2s
+[image] [  13s] verify  12.2 GiB / 17.3 GiB (71%)  2.9 GiB/s  ETA 2s
+[image] [  13s] verify  13.0 GiB / 17.3 GiB (75%)  2.9 GiB/s  ETA 2s
+[image] [  14s] verify  13.6 GiB / 17.3 GiB (79%)  2.8 GiB/s  ETA 2s
+[image] [  14s] verify  14.0 GiB / 17.3 GiB (81%)  2.5 GiB/s  ETA 2s
+[image] [  14s] verify  14.5 GiB / 17.3 GiB (84%)  2.3 GiB/s  ETA 2s
+[image] [  14s] verify  14.9 GiB / 17.3 GiB (86%)  2.2 GiB/s  ETA 2s
+[image] [  15s] verify  15.4 GiB / 17.3 GiB (89%)  2.1 GiB/s  ETA 1s
+[image] [  15s] verify  15.9 GiB / 17.3 GiB (92%)  2.0 GiB/s  ETA 1s
+[image] [  15s] verify  16.3 GiB / 17.3 GiB (94%)  1.9 GiB/s  ETA 1s
+[image] [  15s] verify  16.8 GiB / 17.3 GiB (97%)  1.9 GiB/s  ETA 1s
+[image] [  16s] verify  17.2 GiB / 17.3 GiB (100%)  1.9 GiB/s  ETA 1s
+[image] ok: ios-27.2.1-24B156-iPhone18-2 format 1, 60 files, 18559348235 bytes
+[image] [  23s] verify  17.3 GiB / 17.3 GiB (100%)  1.3 GiB/s  ETA 1s
+[image] [  23s] lists
+[image] image set: /home/hamza/OneiOS/out/image/24B156 (61 files, 18559366282 bytes, 23.7 s, peak memory 4985 MiB)
+[image] [  23s] pack
+[image] [ 153s] verify-archive
+[image] archive: /home/hamza/OneiOS/out/image/OneiOS_iOS27.2.1_24B156_iPhone18-2.tar.zst (+ .sha256)
+[image] ok: 61 files, format 1, iOS 27.2.1 (24B156), 18559366282 bytes; manifest.json ca90388e34fef05c36ce429ab7954488a274c0d399cf5463af1b0029b305c1a2, kernel.kc 492ff8463a48bf7a00cec461caace54dfca0b6fc640c7c13699628edb15ed180, data.seed 1460d73ffe3d44251dbceff01921fb8aac5d08783d5dbab9f870f29e20a7972a

@@ -1,0 +1,54 @@
+# date 2026-12-25T11:22:45Z
+Filesystem       1K-blocks      Used Available Use% Mounted on
+/dev/block/dm-65 231786464 183535436  47714160  80% /storage/emulated/0/Android/obb
+version=27.2.1
+format=1
+build=24B156
+bytes=18559366282
+staged=1798197712
+---
+version=0.0.0-dev
+format=1
+session_abi=1
+xnuhost=bin/xnuhost
+image_formats=1
+placeholder=0
+kernel_build_id=xnu-12377.121.6-ios-27.2.1-24B156-529782de4370
+kernel_sha256=a2afab473cc5f5a1377d555915fd60c5c19a07db176fbae74b0a45d275cf6e33
+kernel_xnu=xnu-12377.121.6
+staged=1798197085
+---
+/data/local/tmp/oneios:
+total 251
+drwx------ 5 root  root    3452 2026-12-25 13:21 .
+drwxrwx--x 9 shell shell   3452 2026-12-25 13:21 ..
+drwxr-xr-x 2 root  root    3452 2026-12-25 13:10 bin
+drwx------ 4 root  root    3452 2026-12-25 13:21 image
+-rw------- 1 root  root      73 2026-12-25 13:21 image.conf
+-rw------- 1 root  root    4668 2026-12-25 13:21 image.ids
+-rw------- 1 root  root    6820 2026-12-25 13:21 image.sha256
+-rwx------ 1 root  root   61737 2026-12-25 13:10 oneios_return.sh
+-rwx------ 1 root  root  134504 2026-12-25 13:10 oneios_switch.sh
+drwx------ 6 root  root    3452 2026-12-25 13:11 runtime
+-rw------- 1 root  root     278 2026-12-25 13:11 runtime.conf
+-rw------- 1 root  root    4462 2026-12-25 13:11 runtime.ids
+-rw------- 1 root  root    7193 2026-12-25 13:11 runtime.sha256
+
+/data/local/tmp/oneios/image:
+total 18032748
+drwx------ 4 root root        3452 2026-12-25 13:21 .
+drwx------ 5 root root        3452 2026-12-25 13:21 ..
+-rw-r--r-- 1 root root    16777216 2026-12-25 13:18 app.img
+-rw-r--r-- 1 root root         544 2026-12-25 13:18 app.img.hashes
+-rw-r--r-- 1 root root  1429954560 2026-12-25 13:18 data.seed
+-rw-r--r-- 1 root root    97042432 2026-12-25 13:18 kernel.kc
+-rw-r--r-- 1 root root        3008 2026-12-25 13:18 kernel.kc.hashes
+-rw-r--r-- 1 root root       18047 2026-12-25 13:18 manifest.json
+-rw-r--r-- 1 root root 10580131840 2026-12-25 13:20 os.img
+-rw-r--r-- 1 root root      322912 2026-12-25 13:20 os.img.hashes
+drwx------ 3 root root        3452 2026-12-25 13:20 overlay
+-rw-r--r-- 1 root root  6322913280 2026-12-25 13:21 systemos.img
+-rw-r--r-- 1 root root      192992 2026-12-25 13:21 systemos.img.hashes
+drwx------ 2 root root        3452 2026-12-25 13:21 trust
+---
+ls: /data/local/tmp/oneios-stage-tmp: No such file or directory

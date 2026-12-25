@@ -1,0 +1,2 @@
+ok: ios-27.2.1-24B156-iPhone18-2 format 1, 60 files, 18559348235 bytes
+verify rc=0

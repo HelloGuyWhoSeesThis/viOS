@@ -1,0 +1,131 @@
+=== start 2026-12-25T11:11:58Z ===
+Filesystem       1K-blocks      Used Available Use% Mounted on
+/dev/block/dm-65 231786464 165409432  65840164  72% /storage/emulated/0/Android/obb
+=== stage image out/image/24B156 ===
+@@OK begin image
+@@OK receive image app.img
+@@OK receive image app.img.hashes
+@@OK receive image data.seed
+@@OK receive image kernel.kc
+@@OK receive image kernel.kc.hashes
+@@OK receive image manifest.json
+@@OK receive image os.img
+@@OK receive image os.img.hashes
+@@OK receive image overlay/userland/bin/oneios-seed
+@@OK receive image overlay/userland/boot-contract.json
+@@OK receive image overlay/userland/corefp/STAGED.txt
+@@OK receive image overlay/userland/corefp/corefp.json
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libBlocksRuntime.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libCoreADI.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libCoreFP.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libCoreFoundation.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libCoreLSKD.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libandroidappmusic.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libandroidx.graphics.path.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libc++_shared.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libcrashlytics-common.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libcrashlytics-handler.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libcrashlytics-trampoline.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libcrashlytics.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libcurl.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libdaapkit.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libdispatch.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libicudata_sv_apple.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libicui18n_sv_apple.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libicuuc_sv_apple.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libmedialibrarycore.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libmediaplatform.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/librenderscript-toolkit.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libstoreservicescore.so
+@@OK receive image overlay/userland/corefp/lib/arm64-v8a/libxml2.so
+@@OK receive image overlay/userland/owner-trust.json
+@@OK receive image overlay/userland/report.json
+@@OK receive image overlay/userland/report.txt
+@@OK receive image overlay/userland/sapd/oneios/enabled/sapd
+@@OK receive image overlay/userland/sapd/oneios/sapd/lib/libhakios-mescal.dylib
+@@OK receive image overlay/userland/sapd/oneios/sapd/lib/libhakios-store.dylib
+@@OK receive image overlay/userland/sapd/oneios/sapd/lib/liboneios-activation.dylib
+@@OK receive image overlay/userland/sapd/oneios/sapd/lib/liboneios-appleid.dylib
+@@OK receive image overlay/userland/sapd/oneios/sapd/lib/liboneios-fairplay.dylib
+@@OK receive image overlay/userland/sapd/oneios/sapd/lib/liboneios-location.dylib
+@@OK receive image overlay/userland/sapd/oneios/sapd/sapd-home/Library/Caches/ipatool/sap/apple-assets-v2/CommerceCore
+@@OK receive image overlay/userland/sapd/oneios/sapd/sapd-home/Library/Caches/ipatool/sap/apple-assets-v2/CommerceKit
+@@OK receive image overlay/userland/sapd/oneios/sapd/sapd-home/Library/Caches/ipatool/sap/apple-assets-v2/CoreFP
+@@OK receive image overlay/userland/sapd/oneios/sapd/sapd-home/Library/Caches/ipatool/sap/apple-assets-v2/CoreFP.icxs
+@@OK receive image overlay/userland/sapd/oneios/sapd/sapd-ios
+@@OK receive image overlay/userland/sapd/oneios/services.d/sapd.conf
+@@OK receive image overlay/userland/tweaks.manifest.json
+@@OK receive image overlay/userland/xnuhost.conf
+@@OK receive image systemos.img
+@@OK receive image systemos.img.hashes
+@@OK receive image trust/app.root_hash
+@@OK receive image trust/app.trustcache
+@@OK receive image trust/os.root_hash
+@@OK receive image trust/static.trustcache
+@@OK receive image trust/system.root_hash
+@@OK receive image trust/system.trustcache
+@@OK finish image 27.2.1
+version=27.2.1
+format=1
+build=24B156
+bytes=18559366282
+staged=1798197712
+image: manifest.json and the 59 files it lists agree
+
+real	9m55.475s
+user	0m0.057s
+sys	0m0.206s
+rc=0
+=== end 2026-12-25T11:21:53Z ===
+total 251
+drwx------ 5 root  root    3452 2026-12-25 13:21 .
+drwxrwx--x 9 shell shell   3452 2026-12-25 13:21 ..
+drwxr-xr-x 2 root  root    3452 2026-12-25 13:10 bin
+drwx------ 4 root  root    3452 2026-12-25 13:21 image
+-rw------- 1 root  root      73 2026-12-25 13:21 image.conf
+-rw------- 1 root  root    4668 2026-12-25 13:21 image.ids
+-rw------- 1 root  root    6820 2026-12-25 13:21 image.sha256
+-rwx------ 1 root  root   61737 2026-12-25 13:10 oneios_return.sh
+-rwx------ 1 root  root  134504 2026-12-25 13:10 oneios_switch.sh
+drwx------ 6 root  root    3452 2026-12-25 13:11 runtime
+-rw------- 1 root  root     278 2026-12-25 13:11 runtime.conf
+-rw------- 1 root  root    4462 2026-12-25 13:11 runtime.ids
+-rw------- 1 root  root    7193 2026-12-25 13:11 runtime.sha256
+Filesystem       1K-blocks      Used Available Use% Mounted on
+/dev/block/dm-65 231786464 183535164  48251300  80% /storage/emulated/0/Android/obb
+version=27.2.1
+format=1
+build=24B156
+bytes=18559366282
+staged=1798197712
+=== explicit image-check ===
+image: manifest.json and the 59 files it lists agree
+image-check rc=0
+=== phone status ===
+phone: <serial>
+root: yes
+host: vivo-v50-lite-5g (vivo V50 Lite 5G (V2440, MT6835)), matched by ro.product.model=V2440; defaults: gpu=2d, session-mode=hosted, panel-fallback=1080x2392@120, width=720, height=1594, scale=2, hz=60, return-graceful-ms=4000, astc=0, hw-backend=treble, hw-backend-fallback=1, ram-session-reserve=2048M, sensors-hz=20
+app: com.fahadali.oneos is not installed
+session: none
+boot screen: no progress file (no session start, or the return removed it)
+@@RESULT stage present
+@@RESULT runtime 0.0.0-dev 1 bin/xnuhost 1 0
+@@RESULT image 1 27.2.1 24B156 18559366282
+@@RESULT kernel runtime xnu-12377.121.6-ios-27.2.1-24B156-529782de4370 xnu-12377.121.6
+@@RESULT kernel image unknown 492ff8463a48bf7a00cec461caace54dfca0b6fc640c7c13699628edb15ed180 0
+@@RESULT kb none 0
+@@RESULT rtkb 24A446 349c4692a6a85df0d396681f28d2d48dc04b95c6d60df0f94d84501e3d0c57e3
+@@RESULT rtkb 24B156 f6f31ac427bed2cdcf1353a6d84e3c2897354a86b2cc708f0e330a99be9a5939
+@@RESULT session none never
+@@RESULT outcome none
+@@STEP Checking staged runtime files…
+@@STEP Checking staged runtime list…
+@@STEP Checking staged iOS image…
+@@STEP Checking staged iOS image list…
+@@STEP Checking root tools (busybox, resetprop)…
+@@STEP Checking One UI state and active sessions…
+@@STEP Checking volume keys, battery and free space…
+@@RESULT ready 1
+@@OK status
+status rc=0
+=== done 2026-12-25T11:22:07Z ===

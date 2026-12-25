@@ -1,0 +1,138 @@
+=== stage runtime out/m4-runtime ===
+@@OK begin runtime
+@@OK receive runtime runtime.json
+@@OK receive runtime LICENSE
+@@OK receive runtime NOTICE
+@@OK receive runtime bin/batteryctl
+@@OK receive runtime bin/bridgectl
+@@OK receive runtime bin/brightctl
+@@OK receive runtime bin/camctl
+@@OK receive runtime bin/displayctl
+@@OK receive runtime bin/encctl
+@@OK receive runtime bin/gpuctl
+@@OK receive runtime bin/liboneios-display.so
+@@OK receive runtime bin/oneios-audio
+@@OK receive runtime bin/oneios-camera
+@@OK receive runtime bin/oneios-display
+@@OK receive runtime bin/oneios-drm-blit
+@@OK receive runtime bin/oneios-encoder
+@@OK receive runtime bin/oneios-gunyah
+@@OK receive runtime bin/oneios-net.sh
+@@OK receive runtime bin/oneios-tool
+@@OK receive runtime bin/sensorctl
+@@OK receive runtime bin/thermalctl
+@@OK receive runtime bin/wifictl
+@@OK receive runtime bin/xnuhost
+@@OK receive runtime kernel/gpuaddon
+@@OK receive runtime kernel/gpuaddon.cdhashes
+@@OK receive runtime kernel/xnu.macho
+@@OK receive runtime kernel/xnu.macho.build.json
+@@OK receive runtime lib/checks.json
+@@OK receive runtime lib/devices.json
+@@OK receive runtime lib/oneios-display.dex
+@@OK receive runtime lib/switches.json
+@@OK receive runtime lib/guest/NOTICE
+@@OK receive runtime lib/guest/NativeAdrenoMetal.build.json
+@@OK receive runtime lib/guest/NativeAdrenoMetal.bundle/Info.plist
+@@OK receive runtime lib/guest/NativeAdrenoMetal.bundle/NativeAdrenoMetal
+@@OK receive runtime lib/guest/NativeAdrenoMetal.bundle/libvulkan_freedreno.dylib
+@@OK receive runtime lib/guest/NativeAdrenoMetal.bundle/oneios-target
+@@OK receive runtime lib/guest/camera/H9ISP.mediacapture
+@@OK receive runtime lib/kb/24A446/kb.json
+@@OK receive runtime lib/kb/24A446/lead.json
+@@OK receive runtime lib/kb/24A446/pairs.json
+@@OK receive runtime lib/kb/24A446/profile.toml
+@@OK receive runtime lib/kb/24A446/reviewed.json
+@@OK receive runtime lib/kb/24A446/stubs.json
+@@OK receive runtime lib/kb/24A446/user.json
+@@OK receive runtime lib/kb/24A446/match/fixtures/fileset-23F84-symbols.json
+@@OK receive runtime lib/kb/24A446/match/fixtures/fileset-24A446-symbols.json
+@@OK receive runtime lib/kb/24B156/kb.json
+@@OK receive runtime lib/kb/24B156/lead.json
+@@OK receive runtime lib/kb/24B156/pairs.json
+@@OK receive runtime lib/kb/24B156/profile.toml
+@@OK receive runtime lib/kb/24B156/reviewed.json
+@@OK receive runtime lib/kb/24B156/stubs.json
+@@OK receive runtime lib/kb/24B156/user.json
+@@OK receive runtime lib/kb/24B156/match/fixtures/fileset-23F84-symbols.json
+@@OK receive runtime lib/kb/24B156/match/fixtures/fileset-24A446-symbols.json
+@@OK receive runtime lib/profiles/host-galaxy-a55-s5e8845.toml
+@@OK receive runtime lib/profiles/host-galaxy-flip6-sm8650.toml
+@@OK receive runtime lib/profiles/host-galaxy-s22-plus-sm8450.toml
+@@OK receive runtime lib/profiles/host-galaxy-s23-sm8550.toml
+@@OK receive runtime lib/profiles/host-galaxy-s24-ultra-sm8650.toml
+@@OK receive runtime lib/profiles/host-galaxy-s25-plus-sm8750.toml
+@@OK receive runtime lib/profiles/host-galaxy-s25-sm8750.toml
+@@OK receive runtime lib/profiles/host-galaxy-s25-ultra-sm8750.toml
+@@OK receive runtime lib/profiles/host-galaxy-s26-exynos-s5e9965.toml
+@@OK receive runtime lib/profiles/host-galaxy-s26-sm8850.toml
+@@OK receive runtime lib/profiles/host-galaxy-s26-ultra-sm8850.toml
+@@OK receive runtime lib/profiles/host-vivo-v50-lite-5g-mt6835.toml
+@@OK receive runtime lib/profiles/host-xiaomi-mi-a3-sm6125.toml
+@@OK receive runtime lib/profiles/ios-16.5-a56.toml
+@@OK receive runtime lib/profiles/ios-27.0.1-a56.toml
+@@OK receive runtime lib/profiles/ios-27.0.1-iPhone18-2.toml
+@@OK receive runtime lib/profiles/ios-27.2.1-iPhone18-2.toml
+@@OK receive runtime scripts/oneios_return.sh
+@@OK receive runtime scripts/oneios_switch.sh
+@@OK receive runtime scripts/test-cpu-cap.sh
+@@OK finish runtime 0.0.0-dev
+version=0.0.0-dev
+format=1
+session_abi=1
+xnuhost=bin/xnuhost
+image_formats=1
+placeholder=0
+kernel_build_id=xnu-12377.121.6-ios-27.2.1-24B156-529782de4370
+kernel_sha256=a2afab473cc5f5a1377d555915fd60c5c19a07db176fbae74b0a45d275cf6e33
+kernel_xnu=xnu-12377.121.6
+staged=1798197085
+
+real	0m47.995s
+user	0m0.013s
+sys	0m0.034s
+rc=0
+=== phone status ===
+phone: <serial>
+root: yes
+host: vivo-v50-lite-5g (vivo V50 Lite 5G (V2440, MT6835)), matched by ro.product.model=V2440; defaults: gpu=2d, session-mode=hosted, panel-fallback=1080x2392@120, width=720, height=1594, scale=2, hz=60, return-graceful-ms=4000, astc=0, hw-backend=treble, hw-backend-fallback=1, ram-session-reserve=2048M, sensors-hz=20
+app: com.fahadali.oneos is not installed
+session: none
+boot screen: no progress file (no session start, or the return removed it)
+@@RESULT stage present
+@@RESULT runtime 0.0.0-dev 1 bin/xnuhost 1 0
+@@RESULT image none
+@@RESULT kernel runtime xnu-12377.121.6-ios-27.2.1-24B156-529782de4370 xnu-12377.121.6
+@@RESULT kernel image none
+@@RESULT kb none 0
+@@RESULT rtkb 24A446 349c4692a6a85df0d396681f28d2d48dc04b95c6d60df0f94d84501e3d0c57e3
+@@RESULT rtkb 24B156 f6f31ac427bed2cdcf1353a6d84e3c2897354a86b2cc708f0e330a99be9a5939
+@@RESULT session none never
+@@RESULT outcome none
+@@STEP Checking staged runtime files…
+@@STEP Checking staged runtime list…
+@@STEP Checking staged iOS image…
+@@RESULT ready 0 no iOS image set is staged: import the one you built with OneiOS's scripts in the OneOS app
+@@OK status
+rc=0
+=== stage top listing ===
+total 228
+drwx------ 4 root  root    3452 2026-12-25 13:11 .
+drwxrwx--x 9 shell shell   3452 2026-12-25 13:11 ..
+drwxr-xr-x 2 root  root    3452 2026-12-25 13:10 bin
+-rwx------ 1 root  root   61737 2026-12-25 13:10 oneios_return.sh
+-rwx------ 1 root  root  134504 2026-12-25 13:10 oneios_switch.sh
+drwx------ 6 root  root    3452 2026-12-25 13:11 runtime
+-rw------- 1 root  root     278 2026-12-25 13:11 runtime.conf
+-rw------- 1 root  root    4462 2026-12-25 13:11 runtime.ids
+-rw------- 1 root  root    7193 2026-12-25 13:11 runtime.sha256
+version=0.0.0-dev
+format=1
+session_abi=1
+xnuhost=bin/xnuhost
+image_formats=1
+placeholder=0
+kernel_build_id=xnu-12377.121.6-ios-27.2.1-24B156-529782de4370
+kernel_sha256=a2afab473cc5f5a1377d555915fd60c5c19a07db176fbae74b0a45d275cf6e33
+kernel_xnu=xnu-12377.121.6
+staged=1798197085

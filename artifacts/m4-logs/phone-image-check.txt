@@ -1,0 +1,2 @@
+image: manifest.json and the 59 files it lists agree
+image-check rc=0

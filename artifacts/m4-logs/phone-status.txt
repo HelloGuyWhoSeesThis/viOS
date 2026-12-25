@@ -1,0 +1,26 @@
+phone: <serial>
+root: yes
+host: vivo-v50-lite-5g (vivo V50 Lite 5G (V2440, MT6835)), matched by ro.product.model=V2440; defaults: gpu=2d, session-mode=hosted, panel-fallback=1080x2392@120, width=720, height=1594, scale=2, hz=60, return-graceful-ms=4000, astc=0, hw-backend=treble, hw-backend-fallback=1, ram-session-reserve=2048M, sensors-hz=20
+app: com.fahadali.oneos is not installed
+session: none
+boot screen: no progress file (no session start, or the return removed it)
+@@RESULT stage present
+@@RESULT runtime 0.0.0-dev 1 bin/xnuhost 1 0
+@@RESULT image 1 27.2.1 24B156 18559366282
+@@RESULT kernel runtime xnu-12377.121.6-ios-27.2.1-24B156-529782de4370 xnu-12377.121.6
+@@RESULT kernel image unknown 492ff8463a48bf7a00cec461caace54dfca0b6fc640c7c13699628edb15ed180 0
+@@RESULT kb none 0
+@@RESULT rtkb 24A446 349c4692a6a85df0d396681f28d2d48dc04b95c6d60df0f94d84501e3d0c57e3
+@@RESULT rtkb 24B156 f6f31ac427bed2cdcf1353a6d84e3c2897354a86b2cc708f0e330a99be9a5939
+@@RESULT session none never
+@@RESULT outcome none
+@@STEP Checking staged runtime files…
+@@STEP Checking staged runtime list…
+@@STEP Checking staged iOS image…
+@@STEP Checking staged iOS image list…
+@@STEP Checking root tools (busybox, resetprop)…
+@@STEP Checking One UI state and active sessions…
+@@STEP Checking volume keys, battery and free space…
+@@RESULT ready 1
+@@OK status
+status rc=0

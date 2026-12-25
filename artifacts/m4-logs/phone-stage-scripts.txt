@@ -1,0 +1,44 @@
+=== before ===
+ls: /data/local/tmp/oneios: No such file or directory
+=== create stage dir (root, 0700) ===
+drwx------ 2 root root 3452 2026-12-25 13:10 /data/local/tmp/oneios
+rc=0
+=== app stage-scripts ===
+OneOS checkout: /home/hamza/OneiOS/app (app/ of the OneiOS checkout)
+oneios_switch.sh: before none, after be2831cd7ae8b3660c18fe5260e5d8ed47778bace19e49486176f7fdbf5466dc (replaced)
+oneios_return.sh: before none, after d68aecd656303b0b98ca22c2a2b716aa4abb76d38201f3f55883aba0cd80f402 (replaced)
+bin/oneios_root.sh: before none, after 30afbff468d92fe5f65e1bf125abacce6f2b5bbe0528c133a034fb6fec490810 (replaced)
+rc=0
+=== stage listing after ===
+/data/local/tmp/oneios:
+total 205
+drwx------ 3 root  root    3452 2026-12-25 13:10 .
+drwxrwx--x 9 shell shell   3452 2026-12-25 13:10 ..
+drwxr-xr-x 2 root  root    3452 2026-12-25 13:10 bin
+-rwx------ 1 root  root   61737 2026-12-25 13:10 oneios_return.sh
+-rwx------ 1 root  root  134504 2026-12-25 13:10 oneios_switch.sh
+
+/data/local/tmp/oneios/bin:
+total 142
+drwxr-xr-x 2 root root   3452 2026-12-25 13:10 .
+drwx------ 3 root root   3452 2026-12-25 13:10 ..
+-rwx------ 1 root root 136643 2026-12-25 13:10 oneios_root.sh
+=== phone status ===
+phone: <serial>
+root: yes
+host: vivo-v50-lite-5g (vivo V50 Lite 5G (V2440, MT6835)), matched by ro.product.model=V2440; defaults: gpu=2d, session-mode=hosted, panel-fallback=1080x2392@120, width=720, height=1594, scale=2, hz=60, return-graceful-ms=4000, astc=0, hw-backend=treble, hw-backend-fallback=1, ram-session-reserve=2048M, sensors-hz=20
+app: com.fahadali.oneos is not installed
+session: none
+boot screen: no progress file (no session start, or the return removed it)
+@@RESULT stage present
+@@RESULT runtime none
+@@RESULT image none
+@@RESULT kernel runtime none none
+@@RESULT kernel image none
+@@RESULT kb none 0
+@@RESULT session none never
+@@RESULT outcome none
+@@STEP Checking staged runtime files…
+@@RESULT ready 0 no OneiOS runtime is staged: xnuhost, the program that runs iOS, comes with it (download or import the runtime in the OneOS app)
+@@OK status
+rc=0

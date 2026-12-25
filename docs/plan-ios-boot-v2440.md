@@ -4,8 +4,9 @@ Target: **V2440 / MT6835 (Dimensity 6300) / Mali-G57 MC2**, Android 16, locked b
 temporary root only. Approach: OneiOS hosted XNU (`xnuhost`), `session-mode=hosted`,
 `gpu=2d` first.
 
-Status of this document: **plan only.** Nothing below is done yet. Each milestone names the
-log line or artifact that would prove it; until that exists, the tracker stays as it is.
+Status of this document: **plan with progress recorded inline.** M0–M4 are done (M4 evidence:
+`artifacts/m4-evidence.md`); M5 (first hosted boot) is next. Each milestone names the log line or
+artifact that would prove it; until that exists, the tracker stays as it is.
 Sources and tracker refreshed 2026-12-18 (see the last section); the original sections are
 kept as written on 2026-12-12/13.
 
@@ -178,10 +179,24 @@ Ubuntu (or a Linux box); the image set is **never published** and stays in `out/
 
 Gate: `oneios-tool phone image-check` passes on the staged set.
 
+Status (2026-12-25): **DONE.** `oneios-tool build all --profile 24B156 --jobs 2` succeeded in
+WSL2 Ubuntu (rc=0): image set `out/image/24B156` has 61 files / 18,559,366,282 bytes; manifest
+`ca90388e…`, `kernel.kc` `492ff846…`, `data.seed` `1460d73f…`; host `image verify` rc=0. Staged
+on V2440 into `/data/local/tmp/oneios` (runtime `0.0.0-dev`; image imported as a fresh set via
+`begin/receive/finish image`), then
+`oneios-tool phone image-check -s <serial>` printed
+`image: manifest.json and the 59 files it lists agree` (rc=0) and `phone status` showed
+`@@RESULT ready 1`, session none. Evidence: `artifacts/m4-evidence.md` + `artifacts/m4-logs/`.
+
 ## M5 — First hosted boot, 2D
 
 Staged runtime + image in `/data/local/tmp`/the app's stage dir, `session-mode=hosted`,
 `gpu=2d`. Watch `phone log --follow --markers`.
+
+Status (2026-12-25): **not started; staged and ready.** `/data/local/tmp/oneios` holds runtime
+`0.0.0-dev` and image `27.2.1 / 24B156` with `image-check` passing and `ready 1`; no session has
+been opened yet. Next: `oneios-tool phone switch` with `session-mode=hosted`, `gpu=2d`, then
+`phone log --follow --markers`.
 
 Gate, in this order: boot markers → first frame → visible Home Screen → touch → clean
 return to Android. Anything short of that is not "iOS boots".
