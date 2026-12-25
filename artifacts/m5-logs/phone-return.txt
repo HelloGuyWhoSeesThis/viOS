@@ -1,0 +1,43 @@
+# M5 clean return — `oneios-tool phone return` (2026-12-25, user-requested exit from the
+# iOS session to try the app-based launch path).
+# Script: C:\Users\hamza\AppData\Local\Temp\opencode\codex-tasks\m5-return.sh
+# Run 1 (11:59:07Z) failed before touching the phone: `adb` missing from the WSL PATH
+# (the script lacked the `export ADB=` the capture scripts had). No phone side-effects.
+#
+# ---- Run 2, with `ADB=/mnt/c/Users/hamza/AppData/Local/Android/Sdk/platform-tools/adb.exe` ----
+#
+# == pre-return phone status ==
+# phone: <serial>
+# root: yes
+# host: vivo-v50-lite-5g (vivo V50 Lite 5G (V2440, MT6835)), matched by ro.product.model=V2440;
+#   defaults: gpu=2d, session-mode=hosted, panel-fallback=1080x2392@120, width=720, height=1594,
+#   scale=2, hz=60, return-graceful-ms=4000, astc=0, hw-backend=treble, hw-backend-fallback=1,
+#   ram-session-reserve=2048M, sensors-hz=20
+# app: com.fahadali.oneos is not installed
+# session: open
+# xnuhost: running (pid 9357 18308 18310)
+# @@RESULT stage present
+# @@RESULT runtime 0.0.0-dev 1 bin/xnuhost 1 0
+# @@RESULT image 1 27.2.1 24B156 18559366282
+# @@RESULT kernel runtime xnu-12377.121.6-ios-27.2.1-24B156-529782de4370 xnu-12377.121.6
+# @@RESULT session open running
+# @@RESULT outcome none
+# @@RESULT ready 0 One UI's framework is not running (another session, or a return in
+#   progress): restart the phone first
+# @@OK status
+#
+# == phone return (start 11:59:37Z) ==
+# return asked; waiting for One UI (about 45 s, at most 180 s)
+# oneios-tool phone: no restore line after 182 s and the phone does not answer on adb
+# (a restart is the return's failsafe: wait for it, root it again).
+# return.log and return.outcome: <empty — adb was dead at pull time>
+# return rc=1
+#
+# == post-return phone status (12:02:49Z) ==
+# oneios-tool phone: no root on the phone <serial>: `su -c id -u` gave
+# "/system/bin/sh: su: inaccessible or not found" (status 127). KernelSU's root does not
+# survive a restart of the phone: root it again and allow the shell in the manager
+# (or run `adb root` on LineageOS), then repeat. Nothing was changed
+#
+# Result: the phone rebooted into Origin via the return script's failsafe guard;
+# KazeSU root is down until it is re-applied (per-boot, by design).

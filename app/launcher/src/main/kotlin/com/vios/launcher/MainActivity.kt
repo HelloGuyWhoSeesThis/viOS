@@ -43,8 +43,13 @@ import java.util.concurrent.atomic.AtomicInteger
  * protocol 6) adds the read-only touch-stream row: `touch.on`/`touch.off` start and stop
  * a daemon-side reader thread that emits `{"event":"touch",...}` frames; the node is
  * opened O_RDONLY and never grabbed, so Android keeps full input. Frames update the
- * live touch readout and are deliberately not appended to the 500-line log ring. The
- * stub still loads nothing and writes no file.
+ * live touch readout and are deliberately not appended to the 500-line log ring.
+ * A8 (daemon 0.5.0, protocol 7) adds the app-driven iOS session: the Session status /
+ * Start iOS / Return to Origin buttons send `ios.status` / `ios.start` / `ios.stop`,
+ * which viosd runs as the staged root script `/data/local/tmp/oneios/bin/oneios_root.sh`
+ * (`status`, `switch <versionCode> 1`, `return`) — the same contract as the host tool's
+ * `phone status/switch/return`. The session panel shows the script's `@@RESULT` state;
+ * the Start button takes the installed OneOS app's versionCode on the phone.
  */
 class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
@@ -70,6 +75,13 @@ class MainActivity : Activity() {
     private lateinit var touchOnButton: Button
     private lateinit var touchOffButton: Button
     private lateinit var touchLiveView: TextView
+    private lateinit var iosStatusButton: Button
+    private lateinit var iosStartButton: Button
+    private lateinit var iosStopButton: Button
+    private lateinit var iosSessionView: TextView
+
+    // A8: last rendered iOS session panel text (null = placeholder).
+    private var iosSessionText: String? = null
 
     @Volatile private var daemon: Process? = null
     @Volatile private var daemonIn: BufferedWriter? = null
@@ -134,10 +146,15 @@ class MainActivity : Activity() {
         touchOnButton = findViewById(R.id.touch_on)
         touchOffButton = findViewById(R.id.touch_off)
         touchLiveView = findViewById(R.id.touch_live)
+        iosStatusButton = findViewById(R.id.ios_status)
+        iosStartButton = findViewById(R.id.ios_start)
+        iosStopButton = findViewById(R.id.ios_stop)
+        iosSessionView = findViewById(R.id.ios_session)
 
         factsView.text = deviceFacts()
         setState("not running", "press Start")
-        log("ViOS launcher, milestone A7")
+        showIosSession()
+        log("ViOS launcher, milestone A8")
         log("stub: no XNU, no image set, no device access, nothing flashed")
 
         startButton.setOnClickListener { startDaemon() }
@@ -150,6 +167,10 @@ class MainActivity : Activity() {
         // arrive as unsolicited {"event":"touch"} lines, never grabbed, read-only.
         touchOnButton.setOnClickListener { sendCommand("touch.on") }
         touchOffButton.setOnClickListener { sendCommand("touch.off") }
+        // A8: the app drives the OneiOS session through viosd (oneios_root.sh verbs).
+        iosStatusButton.setOnClickListener { sendCommand("ios.status") }
+        iosStartButton.setOnClickListener { sendCommand("ios.start") }
+        iosStopButton.setOnClickListener { sendCommand("ios.stop") }
         clearButton.setOnClickListener {
             synchronized(logLock) { logLines.clear() }
             renderLog()
@@ -380,6 +401,16 @@ class MainActivity : Activity() {
             }
             showTouchLive()
         }
+        // A8: iOS session panel. `ios.status` carries the parsed @@RESULT state; a
+        // successful start/stop reply triggers one status refresh so the panel shows
+        // the new session state without another tap.
+        if (cmd == "ios.status" && ok && data != null) {
+            iosSessionText = parseIosStatus(data)
+            showIosSession()
+        }
+        if ((cmd == "ios.start" || cmd == "ios.stop") && ok) {
+            sendCommand("ios.status")
+        }
         if (state.isNotEmpty()) {
             setState(state, describe())
             // A6: auto-run one read-only probe after the daemon enters `running`, so the
@@ -551,6 +582,39 @@ class MainActivity : Activity() {
         showTouchLive()
     }
 
+    /**
+     * A8: one-line-per-fact rendering of the `ios.status` reply (`data` object built by
+     * viosd from `oneios_root.sh status` plus the live session check).
+     */
+    private fun parseIosStatus(data: JSONObject): String {
+        val open = data.optBoolean("session_open", false)
+        val session = data.optString("session")
+        val stage = data.optString("stage")
+        val ready = when {
+            data.isNull("ready") -> "?"
+            data.optBoolean("ready") -> "1"
+            else -> "0"
+        }
+        val detail = data.optString("ready_detail")
+        val outcome = data.optString("outcome")
+        val scriptOk = data.optBoolean("script_ok", false)
+        return buildString {
+            append("iOS session: ")
+            append(if (open) "OPEN" else "closed")
+            if (session.isNotEmpty()) append(" ($session)")
+            append("  stage=${stage.ifEmpty { "?" }}  ready=$ready")
+            if (detail.isNotEmpty()) append("\n  $detail")
+            if (outcome.isNotEmpty() && outcome != "none") append("\n  outcome: $outcome")
+            if (!scriptOk) append("\n  oneios_root.sh status gave no @@OK status line")
+        }
+    }
+
+    /** A8: render the session panel (placeholder when nothing was asked yet). */
+    private fun showIosSession() {
+        val text = iosSessionText ?: getString(R.string.ios_session_placeholder)
+        postUi { iosSessionView.text = text }
+    }
+
     /** Probe string/number field as text, or null when the daemon could not read it. */
     private fun str(data: JSONObject, key: String): String? {
         val value = data.opt(key)
@@ -641,7 +705,7 @@ class MainActivity : Activity() {
             appendLine("abi       $abi")
             appendLine("page      $pageSize bytes")
             appendLine("iOS data  $ios")
-            append("launcher  ${BuildConfig.VERSION_NAME} (A7)")
+            append("launcher  ${BuildConfig.VERSION_NAME} (A8)")
         }
     }
 

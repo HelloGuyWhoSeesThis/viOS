@@ -381,5 +381,13 @@ kernel module load still needs explicit owner approval first.
   evdev capability ioctls), `backlight_brightness`, `battery_capacity`/`battery_status`,
   `thermal_zones`, `vintf_manifests` (9 probe lines); 18 host tests + self-test + Gradle
   build pass. CI/APK install pending (`docs/app-milestone-a5.md`).
+- A8 (`0.6.0-a8`, versionCode 8, daemon `0.5.0` protocol 7): app-driven iOS session. The
+  launcher's Session status / Start iOS / Return to Origin buttons send `ios.status` /
+  `ios.start` / `ios.stop`; viosd runs the staged root script `oneios_root.sh`
+  (`status`, `switch <versionCode> 1`, `return`) - the same contract as the host tool's
+  `phone status/switch/return` - and parses its `@@` lines (`@@REFUSED`/`@@OK switch`,
+  `switch.log` epoch fallback, `@@OK return nothing|started`). Local build (WSL cargo +
+  NDK 28.2 + Gradle with the project keystore); APK installed in place without launching
+  the session. On-device test pending KazeSU root re-apply. See `docs/app-milestone-a8.md`.
 - KazeSU allowlist now has a persistent `com.vios.launcher` entry granted through the
   manager UI; root itself is still temporary per boot.

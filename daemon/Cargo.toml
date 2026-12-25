@@ -1,10 +1,10 @@
 [package]
 name = "viosd"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 rust-version = "1.85"
 license = "GPL-3.0-or-later"
-description = "ViOS daemon: stdio JSON control channel for the ViOS launcher (A5 read-only probe, A7 read-only multitouch stream)"
+description = "ViOS daemon: stdio JSON control channel for the ViOS launcher (A5 read-only probe, A7 read-only multitouch stream, A8 app-driven OneiOS session)"
 publish = false
 
 [dependencies]

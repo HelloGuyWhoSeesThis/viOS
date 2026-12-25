@@ -15,7 +15,10 @@
 //! `touch.on` / `touch.off` / `touch`: a reader thread opens the primary multitouch node
 //! `O_RDONLY|O_NONBLOCK` (never grabbed, so Android keeps full input) and streams
 //! multitouch frames as unsolicited `{"event":"touch",...}` lines. The tracker is pure
-//! and unit-tested; the `poll` loop lives behind a unix cfg. See
+//! and unit-tested; the `poll` loop lives behind a unix cfg. A8 (protocol 7) adds
+//! `ios.status` / `ios.start` / `ios.stop`: the app-driven OneiOS session commands,
+//! which the stdio loop runs as the staged root script `oneios_root.sh` (mirroring the
+//! host tool's switch/status/return contract; see [`ios`]). See
 //! `docs/probe-protocol.md`.
 //!
 //! The channel is newline-delimited JSON over the daemon's own stdin/stdout. That keeps
@@ -28,8 +31,10 @@ use std::io::Write;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+pub mod ios;
+
 /// Protocol revision. Bumped whenever a request or reply changes meaning.
-pub const PROTOCOL: u32 = 6;
+pub const PROTOCOL: u32 = 7;
 /// Daemon name used in `hello`.
 pub const NAME: &str = "viosd";
 /// Crate version, reported by `hello` and `--version`.
@@ -102,20 +107,28 @@ pub struct Outcome {
     pub reply: Reply,
     /// `shutdown`: answer first, then leave the loop.
     pub exit: bool,
-    /// A7: a side effect the stdio loop must perform — spawn or stop the touch-stream
-    /// reader thread. `handle` itself stays side-effect-free and host-testable.
-    pub action: StreamAction,
+    /// A side effect the stdio loop must perform: the A7 touch-stream reader thread, or
+    /// the A8 OneiOS session script call. `handle` itself stays side-effect-free and
+    /// host-testable.
+    pub action: Action,
 }
 
-/// A7: reader-thread work the stdio loop performs for us.
+/// Work the stdio loop performs for us after `handle` parsed the request.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum StreamAction {
+pub enum Action {
     /// Nothing to do.
     None,
     /// Open `node` and read events in a background thread.
-    Start { node: String },
+    TouchStart { node: String },
     /// Signal the running reader to stop and wait for it.
-    Stop,
+    TouchStop,
+    /// A8: read the OneiOS session state via `oneios_root.sh status` (read-only).
+    IosStatus,
+    /// A8: start a hosted iOS session via `oneios_root.sh switch <code> 1` (detached).
+    /// `code: None` asks the phone for the installed OneOS app's versionCode.
+    IosStart { code: Option<u64> },
+    /// A8: end the session via `oneios_root.sh return` (detached).
+    IosStop,
 }
 
 /// Shared control block for one running touch stream. The reader thread keeps a clone
@@ -181,7 +194,9 @@ impl Daemon {
     /// Handle one request. No writes and no spawns anywhere in here; `probe` only stats and
     /// lists fixed paths, so the whole protocol stays unit-testable on the host. A7 adds
     /// `touch` / `touch.on` / `touch.off` — the stream itself is started/stopped by the
-    /// stdio loop through [`Outcome::action`], keeping this method free of threads.
+    /// stdio loop through [`Outcome::action`], keeping this method free of threads. A8
+    /// adds `ios.status` / `ios.start` / `ios.stop` — the stdio loop runs the staged root
+    /// script through the same [`Outcome::action`] (`ios::execute`) and fills the reply.
     pub fn handle(&mut self, req: Request) -> Outcome {
         let cmd = req.cmd.trim().to_ascii_lowercase();
         let id = req.id;
@@ -199,7 +214,7 @@ impl Daemon {
                     data: Some(self.facts()),
                 },
                 exit: false,
-                action: StreamAction::None,
+                action: Action::None,
             },
             "status" => Outcome {
                 events: Vec::new(),
@@ -212,7 +227,7 @@ impl Daemon {
                     data: Some(self.facts()),
                 },
                 exit: false,
-                action: StreamAction::None,
+                action: Action::None,
             },
             // A3: read-only inventory. Works in `idle` and `running`, changes no state.
             "probe" => {
@@ -228,7 +243,7 @@ impl Daemon {
                         data: Some(report.json()),
                     },
                     exit: false,
-                    action: StreamAction::None,
+                    action: Action::None,
                 }
             }
             "start" => {
@@ -244,7 +259,7 @@ impl Daemon {
                             data: None,
                         },
                         exit: false,
-                        action: StreamAction::None,
+                        action: Action::None,
                     };
                 }
                 self.state = Some(State::Running);
@@ -267,7 +282,7 @@ impl Daemon {
                         data: None,
                     },
                     exit: false,
-                    action: StreamAction::None,
+                    action: Action::None,
                 }
             }
             "stop" => {
@@ -287,7 +302,7 @@ impl Daemon {
                         data: None,
                     },
                     exit: false,
-                    action: StreamAction::None,
+                    action: Action::None,
                 }
             }
             // A7: live read-only multitouch stream. The node is opened O_RDONLY, never
@@ -304,7 +319,7 @@ impl Daemon {
                     data: Some(self.touch_status()),
                 },
                 exit: false,
-                action: StreamAction::None,
+                action: Action::None,
             },
             "touch.on" => {
                 if self.stream.is_some() {
@@ -319,7 +334,7 @@ impl Daemon {
                             data: None,
                         },
                         exit: false,
-                        action: StreamAction::None,
+                        action: Action::None,
                     };
                 }
                 let raw = arg.map(str::to_string).or_else(primary_touch_node);
@@ -352,7 +367,7 @@ impl Daemon {
                             data: None,
                         },
                         exit: false,
-                        action: StreamAction::None,
+                        action: Action::None,
                     };
                 };
                 let ctl = Arc::new(StreamCtl {
@@ -375,7 +390,7 @@ impl Daemon {
                         data: Some(serde_json::json!({ "streaming": true, "node": node })),
                     },
                     exit: false,
-                    action: StreamAction::Start { node },
+                    action: Action::TouchStart { node },
                 }
             }
             "touch.off" => match self.stream.take() {
@@ -390,7 +405,7 @@ impl Daemon {
                         data: Some(serde_json::json!({ "streaming": false })),
                     },
                     exit: false,
-                    action: StreamAction::None,
+                    action: Action::None,
                 },
                 Some(ctl) => {
                     ctl.stop.store(true, Ordering::Relaxed);
@@ -415,9 +430,83 @@ impl Daemon {
                             })),
                         },
                         exit: false,
-                        action: StreamAction::Stop,
+                        action: Action::TouchStop,
                     }
                 }
+            },
+            // A8: app-driven OneiOS session (protocol 7). `handle` only parses the request;
+            // the stdio loop executes the staged root script (`ios::execute`) and fills in
+            // the final reply.
+            "ios.status" => Outcome {
+                events: Vec::new(),
+                reply: Reply {
+                    id,
+                    cmd,
+                    ok: true,
+                    state: self.state().as_str(),
+                    message: "ios status (read-only)".to_string(),
+                    data: None,
+                },
+                exit: false,
+                action: Action::IosStatus,
+            },
+            "ios.start" => match arg {
+                Some(raw) => match raw.parse::<u64>() {
+                    Ok(code) => Outcome {
+                        events: Vec::new(),
+                        reply: Reply {
+                            id,
+                            cmd,
+                            ok: true,
+                            state: self.state().as_str(),
+                            message: format!("ios start requested (versionCode {code})"),
+                            data: None,
+                        },
+                        exit: false,
+                        action: Action::IosStart { code: Some(code) },
+                    },
+                    Err(_) => Outcome {
+                        events: vec![Event::warn(
+                            "ios.start: arg must be the OneOS app's decimal versionCode",
+                        )],
+                        reply: Reply {
+                            id,
+                            cmd,
+                            ok: false,
+                            state: self.state().as_str(),
+                            message: format!("ios.start arg must be a decimal versionCode, got {raw:?}"),
+                            data: None,
+                        },
+                        exit: false,
+                        action: Action::None,
+                    },
+                },
+                None => Outcome {
+                    events: Vec::new(),
+                    reply: Reply {
+                        id,
+                        cmd,
+                        ok: true,
+                        state: self.state().as_str(),
+                        message: "ios start requested (installed app's versionCode)".to_string(),
+                        data: None,
+                    },
+                    exit: false,
+                    action: Action::IosStart { code: None },
+                },
+            },
+            "ios.stop" => Outcome {
+                events: Vec::new(),
+                reply: Reply {
+                    id,
+                    cmd,
+                    ok: true,
+                    state: self.state().as_str(),
+                    message: "ios stop requested".to_string(),
+                    data: None,
+                },
+                exit: false,
+                action: Action::IosStop,
             },
             "shutdown" => Outcome {
                 events: vec![Event::info("shutdown requested")],
@@ -430,7 +519,7 @@ impl Daemon {
                     data: None,
                 },
                 exit: true,
-                action: StreamAction::None,
+                action: Action::None,
             },
             other => Outcome {
                 events: Vec::new(),
@@ -443,7 +532,7 @@ impl Daemon {
                     data: None,
                 },
                 exit: false,
-                action: StreamAction::None,
+                action: Action::None,
             },
         }
     }
@@ -1861,5 +1950,47 @@ H: Handlers=input0 perfmgr
         assert!(out.reply.ok);
         assert_eq!(out.reply.cmd, "probe");
         assert_eq!(out.events.len(), 9);
+    }
+
+    #[test]
+    fn ios_commands_parse_into_actions_without_running_anything() {
+        let mut d = Daemon::new();
+        let status = d.handle(req("ios.status"));
+        assert!(status.reply.ok);
+        assert_eq!(status.action, Action::IosStatus);
+        assert!(status.reply.data.is_none());
+        assert!(status.events.is_empty());
+        assert!(!status.exit);
+
+        // No arg: the phone supplies the installed OneOS app's versionCode.
+        let start = d.handle(req("ios.start"));
+        assert!(start.reply.ok);
+        assert_eq!(start.action, Action::IosStart { code: None });
+
+        // A decimal arg becomes the versionCode (trimmed).
+        let with_code = d.handle(Request {
+            id: Some(8),
+            cmd: "ios.start".to_string(),
+            arg: Some(" 115 ".to_string()),
+        });
+        assert!(with_code.reply.ok);
+        assert_eq!(with_code.action, Action::IosStart { code: Some(115) });
+
+        // Anything else is refused in `handle` itself; no script is run.
+        let bad = d.handle(Request {
+            id: Some(9),
+            cmd: "ios.start".to_string(),
+            arg: Some("abc".to_string()),
+        });
+        assert!(!bad.reply.ok);
+        assert_eq!(bad.action, Action::None);
+        assert!(bad.reply.message.contains("decimal versionCode"));
+
+        let stop = d.handle(req("ios.stop"));
+        assert!(stop.reply.ok);
+        assert_eq!(stop.action, Action::IosStop);
+
+        // The A1 stub state is not what these drive; it must stay untouched.
+        assert_eq!(d.state(), State::Idle);
     }
 }

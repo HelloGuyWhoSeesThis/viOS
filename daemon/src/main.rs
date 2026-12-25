@@ -7,8 +7,10 @@
 //! O_RDONLY fd; no events read, nothing grabbed). A7 adds a read-only multitouch stream:
 //! `touch.on` / `touch.off` / `touch` run a background reader thread that polls the
 //! node and emits `{"event":"touch",...}` frames on the same stdout; the node is never
-//! grabbed, so Android input is untouched. Nothing else happens - no kernel, no file
-//! write, no root request. See `docs/probe-protocol.md`.
+//! grabbed, so Android input is untouched. A8 (protocol 7) adds `ios.status` /
+//! `ios.start` / `ios.stop`: the app-driven OneiOS session, run as the staged root
+//! script `oneios_root.sh` (mirroring the host tool's switch/status/return contract).
+//! The touch stream stays read-only. See `docs/probe-protocol.md`.
 //!
 //! Exit codes: 0 clean (shutdown command or stdin closed), 1 self-test failed,
 //! 2 usage error.
@@ -18,7 +20,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use viosd::{
-    write_line, Daemon, Event, LineSink, Request, StreamAction, ABS_MT_POSITION_X,
+    write_line, Action, Daemon, Event, LineSink, Request, ABS_MT_POSITION_X,
     ABS_MT_POSITION_Y, ABS_MT_SLOT, ABS_MT_TRACKING_ID, EV_ABS, EV_SYN, INPUT_EVENT_SIZE,
     InputEventRaw, TouchTracker, NAME, PROTOCOL, VERSION,
 };
@@ -114,12 +116,14 @@ fn run_stdio() -> i32 {
             }
         };
 
-        let outcome = daemon.handle(request);
+        let mut outcome = daemon.handle(request);
+        let action = outcome.action.clone();
 
-        // A7: act on the stream side effect before emitting the reply, so a failed
-        // spawn is logged before the app is told the stream started.
-        match outcome.action {
-            StreamAction::Start { .. } => {
+        // Act on the side effect before emitting the reply, so a failed spawn or a
+        // script answer is handled before the app is told what happened.
+        match action {
+            // A7: open the reader thread for the touch node.
+            Action::TouchStart { .. } => {
                 #[cfg(any(target_os = "linux", target_os = "android"))]
                 if let Some(ctl) = daemon.stream() {
                     match viosd::stream::spawn(ctl, sink.clone()) {
@@ -133,7 +137,7 @@ fn run_stdio() -> i32 {
                     }
                 }
             }
-            StreamAction::Stop => {
+            Action::TouchStop => {
                 // `handle` already took the control block and set the stop flag; just
                 // wait for the reader to finish so its final line lands before the reply.
                 #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -141,7 +145,25 @@ fn run_stdio() -> i32 {
                     let _ = handle.join();
                 }
             }
-            StreamAction::None => {}
+            // A8: run the OneiOS root script on the phone and fold its answer into the
+            // reply. `handle` itself stays pure (host-testable); this is the only place
+            // the session commands execute anything.
+            Action::IosStatus | Action::IosStart { .. } | Action::IosStop => {
+                #[cfg(any(target_os = "linux", target_os = "android"))]
+                {
+                    let (events, reply) = viosd::ios::execute(action, outcome.reply);
+                    outcome.events.extend(events);
+                    outcome.reply = reply;
+                }
+                #[cfg(not(any(target_os = "linux", target_os = "android")))]
+                {
+                    let _ = action;
+                    outcome.reply.ok = false;
+                    outcome.reply.message =
+                        "ios commands need the phone (this is not a phone build)".to_string();
+                }
+            }
+            Action::None => {}
         }
 
         for event in &outcome.events {
@@ -266,11 +288,16 @@ Protocol: one JSON object per line in, one JSON object per line out.
   -> {{\"id\":6,\"cmd\":\"touch.on\",\"arg\":\"event4\"}} <- stream started; {0} frames follow
   -> {{\"id\":7,\"cmd\":\"touch\"}}     <- stream status (node, frame/event counters)
   -> {{\"id\":8,\"cmd\":\"touch.off\"}}  <- stream stopped, counters in the reply
+  -> {{\"id\":10,\"cmd\":\"ios.status\"}} <- read-only session state (oneios_root.sh status)
+  -> {{\"id\":11,\"cmd\":\"ios.start\",\"arg\":\"115\"}} <- switch <versionCode> 1; session starts detached
+  -> {{\"id\":12,\"cmd\":\"ios.stop\"}}  <- oneios_root.sh return; Origin restores detached
   -> {{\"id\":9,\"cmd\":\"shutdown\"}}  <- a reply, then exit 0
 
 A7 streaming is read-only: the node is opened O_RDONLY and never grabbed, so Android
-keeps full input while the daemon observes multitouch frames. No XNU is loaded, no file
-is written, no root is requested.",
+keeps full input while the daemon observes multitouch frames. A8's ios.* commands run
+the staged root script /data/local/tmp/oneios/bin/oneios_root.sh (the same contract as
+the host tool's phone switch/status/return); the session itself is started by that
+script, and the daemon writes nothing to /data itself.",
         "{\"event\":\"touch\",...}"
     );
 }
@@ -338,7 +365,7 @@ fn self_test() -> i32 {
         daemon.handle(Request { id: Some(8), cmd: "touch.on".to_string(), arg: Some("event4".to_string()) });
     check(
         "touch.on returns a Start action for the node",
-        on.reply.ok && on.action == StreamAction::Start { node: "event4".to_string() },
+        on.reply.ok && on.action == Action::TouchStart { node: "event4".to_string() },
     );
 
     let on_again =
@@ -349,8 +376,37 @@ fn self_test() -> i32 {
     check(
         "touch.off returns a Stop action and reports zero frames",
         off.reply.ok
-            && matches!(off.action, StreamAction::Stop)
+            && matches!(off.action, Action::TouchStop)
             && off.reply.data.as_ref().and_then(|d| d["streaming"].as_bool()) == Some(false),
+    );
+
+    // A8: the iOS session commands parse into their actions without running anything
+    // (the loop executes the script on the phone; handle stays pure).
+    let ios_status =
+        daemon.handle(Request { id: Some(11), cmd: "ios.status".to_string(), arg: None });
+    check(
+        "ios.status returns the status action",
+        ios_status.reply.ok && ios_status.action == Action::IosStatus,
+    );
+    let ios_start = daemon.handle(Request {
+        id: Some(12),
+        cmd: "ios.start".to_string(),
+        arg: Some("115".to_string()),
+    });
+    check(
+        "ios.start carries the versionCode",
+        ios_start.reply.ok && ios_start.action == Action::IosStart { code: Some(115) },
+    );
+    let ios_bad = daemon.handle(Request {
+        id: Some(13),
+        cmd: "ios.start".to_string(),
+        arg: Some("x".to_string()),
+    });
+    check("ios.start refuses a non-decimal versionCode", !ios_bad.reply.ok);
+    let ios_stop = daemon.handle(Request { id: Some(14), cmd: "ios.stop".to_string(), arg: None });
+    check(
+        "ios.stop returns the stop action",
+        ios_stop.reply.ok && ios_stop.action == Action::IosStop,
     );
 
     let shutdown = daemon.handle(Request { id: Some(6), cmd: "shutdown".to_string(), arg: None });

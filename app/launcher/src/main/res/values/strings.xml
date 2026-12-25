@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ViOS</string>
-    <string name="subtitle">hosted XNU launcher - milestone A7 (read-only touch stream)</string>
+    <string name="subtitle">hosted XNU launcher - milestone A8 (app-driven iOS session)</string>
     <string name="status_format">daemon: %1$s\n%2$s</string>
     <string name="start">Start daemon</string>
     <string name="stop">Stop daemon</string>
@@ -14,4 +14,8 @@
     <string name="touch_on">Touch on (read-only)</string>
     <string name="touch_off">Touch off</string>
     <string name="touch_live_off">touch stream: off (read-only; Android keeps input)</string>
+    <string name="ios_status">Session status</string>
+    <string name="ios_start">Start iOS</string>
+    <string name="ios_stop">Return to Origin</string>
+    <string name="ios_session_placeholder">iOS session: not checked yet (press Session status)</string>
 </resources>

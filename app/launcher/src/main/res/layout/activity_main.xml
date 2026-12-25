@@ -148,6 +148,46 @@
         android:textSize="12sp"
         android:text="@string/touch_live_off" />
 
+    <!-- A8: app-driven iOS session (oneios_root.sh status / switch / return via viosd). -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/ios_status"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/ios_status" />
+
+        <Button
+            android:id="@+id/ios_start"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/ios_start" />
+
+        <Button
+            android:id="@+id/ios_stop"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/ios_stop" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/ios_session"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="8dp"
+        android:background="@color/panel"
+        android:fontFamily="monospace"
+        android:textColor="@color/accent"
+        android:textSize="12sp"
+        android:text="@string/ios_session_placeholder" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

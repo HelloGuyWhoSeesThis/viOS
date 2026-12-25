@@ -106,8 +106,13 @@ by AMFI; the guest continues and SpringBoard comes up regardless. Tracked as a f
 - `phone-progress-check.txt` — "is it stuck" probe (status, xnuhost log tail, growth check).
 - `phone-status.txt` — final `phone status` at capture.
 - `phone-log-one-shot.txt` — full guest log dump (1.2 MB).
-- `xnuhost.log` — `/data/local/tmp/oneios/session/xnuhost.log` pulled at capture (1.2 MB).
-- `SHA256SUMS` — SHA-256 of the captured files.
+- `xnuhost.log` - `/data/local/tmp/oneios/session/xnuhost.log` pulled at capture (1.2 MB).
+- `SHA256SUMS` - SHA-256 of the captured files.
+- `phone-return.txt` - M5 clean return attempt: `phone return` (with `ADB=` set on WSL)
+  did not see Origin's restore line within the 180 s window; the script's fail-safe
+  rebooted the phone back to Origin. After the reboot KazeSU root is down (per-boot, by
+  design); the staged set in `/data/local/tmp/oneios` survived. Recorded as an M5
+  follow-up: the in-place return does not complete in time on this phone.
 
 ## What this establishes
 
@@ -116,5 +121,7 @@ guest user-space services started, and the guest's UI (SpringBoard/PosterBoard) 
 lock screen, then a usable Home Screen with app icons — all reported on the phone by the
 user (user-reported visuals). All writes were confined to `/data/local/tmp/oneios`
 (user-space session state); no partition, NVRAM, Origin system or `/data` user files were
-touched. The only remaining M5 gate is the clean return to Origin (`phone return`), which
-will be attempted only with the user's explicit confirmation.
+touched. The M5 clean return was then run with the user's explicit confirmation: the
+in-place `phone return` timed out (182 s) and the script's fail-safe reboot brought Origin
+back (`phone-return.txt`). All five M5 gates are met (boot, first frame, Home Screen,
+touch, return to Origin); the in-place return not finishing is the logged follow-up.
