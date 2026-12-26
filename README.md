@@ -54,6 +54,12 @@ Tracker: <https://hackios.appaiproxy.com/device/vivo-v50-lite-5g>
 
 No `fastboot`, no recovery, no `adb remount`, no repartitioning, no replaced vendor blobs.
 
+## Getting the iOS image yourself
+
+The app carries no Apple files and downloads none: the runtime and the iOS image set are built
+from Apple's own IPSW with OneiOS's `oneios-tool`, then staged to the phone. The step-by-step
+is in [`docs/getting-the-image.md`](docs/getting-the-image.md).
+
 ## Repository layout
 
 ```
