@@ -10,9 +10,9 @@ builds their own copy from Apple's download servers with `oneios-tool`, the host
 This port uses the fork
 [HelloGuyWhoSeesThis/OneiOS](https://github.com/HelloGuyWhoSeesThis/OneiOS) at `c93dfd67`
 (the full V2440 stability stack; the CI gate pins the same commit in
-[`build-xnuhost-v2440.yml`](../.github/workflows/build-xnuhost-v2440.yml)). The fork is
-private today — ask the ViOS repository owner if the link does not open; upstream OneiOS is
-MIT. The build docs are `docs/building.md` and `tools/oneios-tool/README.md` in that checkout.
+[`build-xnuhost-v2440.yml`](../.github/workflows/build-xnuhost-v2440.yml)). The fork is MIT,
+like upstream OneiOS. The build docs are `docs/building.md` and `tools/oneios-tool/README.md`
+in that checkout.
 
 ## What you need
 
